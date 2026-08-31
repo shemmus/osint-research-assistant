@@ -56,6 +56,10 @@ eq('domain',      detectIOCType('example.com'),    'domain');
 eq('url',         detectIOCType('https://evil.com/x'), 'url');
 eq('email',       detectIOCType('a@b.com'),        'email');
 eq('junk',        detectIOCType('hello world'),    'unknown');
+eq('cve',         detectIOCType('CVE-2021-44228'), 'cve');
+eq('cve lowercase', detectIOCType('cve-2021-44228'), 'cve');
+eq('cve short id', detectIOCType('CVE-1999-0001'), 'cve');
+eq('cve malformed', detectIOCType('CVE-99-1234'),  'unknown');
 
 console.log('\n=== analyze (end to end) ===');
 const a1 = analyze('185.220.101[.]45');

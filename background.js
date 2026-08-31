@@ -243,6 +243,7 @@ const OCT = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
 const IPV4_RE = new RegExp(`^${OCT}(?:\\.${OCT}){3}$`);
 
 function detectIOCType(t) {
+  if (/^CVE-\d{4}-\d{4,7}$/i.test(t)) return 'cve';
   if (IPV4_RE.test(t)) return 'ip';
   if (/^[0-9a-fA-F:]{3,39}$/.test(t) && t.split(':').length >= 3) return 'ipv6';
   if (/^[a-fA-F0-9]{64}$/.test(t)) return 'sha256';
@@ -323,6 +324,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
   }
   if (msg.action === 'caseActiveTab') {
     caseOnActiveTab().then(respond).catch(e => respond({ error: e.message }));
+    return true;
+  }
+  if (msg.action === 'pasteActiveTab') {
+    pasteOnActiveTab().then(respond).catch(e => respond({ error: e.message }));
     return true;
   }
   if (msg.action === 'triage') {
@@ -476,6 +481,17 @@ async function scanOnActiveTab() {
   return { ok: true };
 }
 
+async function pasteOnActiveTab() {
+  const a = await activeTab();
+  if (a.error) return a;
+  try {
+    await send(a.tab.id, { action: 'showPaste' });
+  } catch (_) {
+    return { error: 'restricted-page' };
+  }
+  return { ok: true };
+}
+
 async function caseOnActiveTab() {
   const a = await activeTab();
   if (a.error) return a;
@@ -563,6 +579,7 @@ async function dispatch({ service, query, type }) {
       case 'shodan':     return await shodan(query, type);
       case 'emailrep':   return await emailrep(query, type);
       case 'urlscan':    return await urlscan(query, type);
+      case 'cve':        return await cveService(query, type);
       default:           return { error: 'Unknown service.' };
     }
   } catch (e) {
@@ -651,9 +668,20 @@ async function cveDetail(id) {
   if (hit) return hit;
 
   try {
-    const r = await fetchT(`https://cve.circl.lu/api/cve/${id}`, {}, 'cve');
+    const url = `https://cve.circl.lu/api/cve/${id}`;
+    let r = await fetchT(url, {}, 'cve');
+    // cve.circl.lu's "20 per minute" cap reads as a shared/sliding budget, not
+    // a per-client one — a fresh install's very first lookup has hit it. A
+    // short backoff often lands inside a window that has already freed up,
+    // rather than making the user manually retry for an upstream hiccup.
+    for (const wait of [1500, 4000]) {
+      if (r.status !== 429 && r.status < 500) break;
+      await new Promise(res => setTimeout(res, wait));
+      r = await fetchT(url, {}, 'cve');
+    }
     if (r.status === 429) return { id, rateLimited: true };
-    if (!r.ok) return { id };
+    if (r.status === 404) return { id, notFound: true };
+    if (!r.ok) return { id, serviceError: true };
     const d = await r.json();
     const cna = d.containers?.cna || {};
     const adp = d.containers?.adp || [];
@@ -683,8 +711,27 @@ async function cveDetail(id) {
     await cacheSet(ck, out, 24 * 60 * 60 * 1000);
     return out;
   } catch (_) {
-    return { id };
+    return { id, serviceError: true };
   }
+}
+
+// ── Standalone CVE lookup  (free, no key) ─────────────────────────────────
+// Reuses the same cve.circl.lu client the Shodan/InternetDB CVE enrichment
+// uses, just exposed as a first-class indicator type — "what does CVE-x mean"
+// is as common a question for an analyst as "what does this IP resolve to".
+async function cveService(query, type) {
+  if (type !== 'cve') return { _na: true };
+  const d = await cveDetail(String(query).toUpperCase());
+  if (d.rateLimited)  return { error: 'CVE database is rate-limited right now (20 requests/minute upstream). Try again shortly.' };
+  if (d.serviceError) return { error: 'CVE database is unavailable right now. Try again in a moment.' };
+  if (d.notFound)      return { error: 'No record found for this CVE ID.' };
+  return {
+    verdict: d.kev || (d.score != null && d.score >= 7) ? 'malicious'
+           : d.score != null ? 'suspicious'
+           : 'unknown',
+    id: d.id, score: d.score, severity: d.severity, kev: d.kev, summary: d.summary,
+    link: `https://cve.circl.lu/cve/${d.id}`
+  };
 }
 
 // ── GreyNoise Community  (free, no key) ───────────────────────────────────

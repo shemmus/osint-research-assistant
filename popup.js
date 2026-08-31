@@ -5,6 +5,7 @@ const EN = {
   histLabel:   'Recent',
   histEmpty:   'Nothing yet. Type an indicator above, or select one on any page and press Ctrl+Shift+O.',
   scanBtn:     'Triage this page',
+  pasteBtn:    'Paste',
   caseBtn:     'Case',
   settingsBtn: 'Settings',
   footer:      'Authorized security research only',
@@ -21,6 +22,7 @@ const TR = {
   histLabel:   'Son sorgular',
   histEmpty:   'Henüz kayıt yok. Yukarıya bir gösterge yazın veya herhangi bir sayfada seçip Ctrl+Shift+O yapın.',
   scanBtn:     'Bu sayfayı triyaj et',
+  pasteBtn:    'Yapıştır',
   caseBtn:     'Vaka',
   settingsBtn: 'Ayarlar',
   footer:      'Yalnızca yetkili güvenlik araştırmaları için',
@@ -32,12 +34,13 @@ const TR = {
 
 const TYPE_LABEL = {
   ip: 'IPv4', ipv6: 'IPv6', domain: 'Domain', url: 'URL',
-  email: 'Email', md5: 'MD5', sha1: 'SHA-1', sha256: 'SHA-256', unknown: '?'
+  email: 'Email', md5: 'MD5', sha1: 'SHA-1', sha256: 'SHA-256', cve: 'CVE', unknown: '?'
 };
 
 const TYPE_DOT = {
   ip: 'var(--t-ip)', ipv6: 'var(--t-ip)', domain: 'var(--t-domain)', url: 'var(--t-url)',
-  email: 'var(--t-email)', md5: 'var(--t-hash)', sha1: 'var(--t-hash)', sha256: 'var(--t-hash)'
+  email: 'var(--t-email)', md5: 'var(--t-hash)', sha1: 'var(--t-hash)', sha256: 'var(--t-hash)',
+  cve: 'var(--t-cve)'
 };
 
 let lang = 'en';
@@ -59,11 +62,10 @@ function applyLang(l) {
   $('hist-label').textContent   = s.histLabel;
   $('hist-empty').textContent   = s.histEmpty;
   $('btn-scan').textContent     = s.scanBtn;
+  $('btn-paste').textContent    = s.pasteBtn;
   $('btn-case').textContent     = s.caseBtn;
   $('btn-settings').textContent = s.settingsBtn;
   $('footer').textContent       = s.footer;
-  $('btn-en').classList.toggle('active', l === 'en');
-  $('btn-tr').classList.toggle('active', l === 'tr');
   document.documentElement.lang = l;
 }
 
@@ -72,14 +74,6 @@ async function loadSettings() {
     const o = await chrome.storage.sync.get('osint_settings');
     return o.osint_settings || {};
   } catch (_) { return {}; }
-}
-
-async function saveLang(l) {
-  try {
-    const cur = await loadSettings();
-    cur.lang = l;
-    await chrome.storage.sync.set({ osint_settings: cur });
-  } catch (_) {}
 }
 
 function say(text, bad) {
@@ -147,9 +141,15 @@ async function renderHistory() {
   $('q').focus();
 })();
 
-$('btn-en').onclick = () => { applyLang('en'); saveLang('en'); renderHistory(); };
-$('btn-tr').onclick = () => { applyLang('tr'); saveLang('tr'); renderHistory(); };
 $('btn-scan').onclick = scanPage;
+$('btn-paste').onclick = async () => {
+  say('');
+  let res;
+  try { res = await chrome.runtime.sendMessage({ action: 'pasteActiveTab' }); }
+  catch (_) { res = { error: 'no-tab' }; }
+  if (!res || res.error) return fail(res && res.error);
+  window.close();
+};
 $('btn-case').onclick = async () => {
   say('');
   let res;

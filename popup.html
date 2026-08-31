@@ -29,6 +29,7 @@
       --t-url:    #6fb3ad;
       --t-email:  #cf9f66;
       --t-hash:   #b98bb3;
+      --t-cve:    #c4826b;
 
       --font: "Segoe UI Variable Text", "SF Pro Text", -apple-system,
               BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -59,17 +60,6 @@
     }
     .logo svg { flex-shrink: 0; display: block; color: var(--accent); }
     .tagline { font-size: 11px; color: var(--text3); }
-    .lang-btns { display: flex; gap: 2px; margin-left: auto; }
-    .lang-btn {
-      font-size: 9.5px; font-weight: 600; letter-spacing: .06em;
-      padding: 3px 8px; border-radius: 5px; cursor: pointer;
-      background: none; border: 1px solid transparent;
-      color: var(--text3); font-family: var(--font);
-      transition: all .14s;
-    }
-    .lang-btn:hover { color: var(--text2); }
-    .lang-btn.active { background: var(--surface2); border-color: var(--hair); color: var(--text); }
-    .lang-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 
     /* ── Search ── */
     .searchbar { display: flex; gap: 6px; padding: 0 15px 10px; }
@@ -170,10 +160,6 @@
       OSINT
     </div>
     <div class="tagline" id="tagline">Threat Intelligence</div>
-    <div class="lang-btns">
-      <button class="lang-btn" id="btn-en" type="button">EN</button>
-      <button class="lang-btn" id="btn-tr" type="button">TR</button>
-    </div>
   </header>
 
   <div class="searchbar">
@@ -191,6 +177,7 @@
 
   <div class="actions">
     <button class="act" id="btn-scan" type="button">Triage this page</button>
+    <button class="act narrow" id="btn-paste" type="button">Paste</button>
     <button class="act narrow" id="btn-case" type="button">Case</button>
     <button class="act narrow" id="btn-settings" type="button">Settings</button>
   </div>

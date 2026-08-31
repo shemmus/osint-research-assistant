@@ -134,21 +134,10 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     const after = env.panel().querySelectorAll('.tab').length;
     eq('disabled services removed from tabs', after, before - 2);
     truthy('theme change applied to host', env.host().classList.contains('light'));
-    const lang = env.panel().querySelector('#lang-btn').textContent.trim();
-    eq('language switched to TR (button offers EN)', lang, 'EN');
-  }
-
-  // ── 3. Language toggle must not refetch every service ────────────────────
-  console.log('\n[language toggle]');
-  {
-    const env = makeEnv('<body><p>x</p></body>');
-    env.fire({ action: 'showPanel', query: '8.8.8.8', type: 'ip' });
-    await wait();
-    const firstRound = env.sent.length;
-    env.panel().querySelector('#lang-btn').click();
-    await wait();
-    const added = env.sent.length - firstRound;
-    eq('no refetch on language switch', added, 0);
+    // The in-panel language toggle is gone — language is Settings-only now,
+    // and takes effect the next time a panel opens. Confirm it actually did:
+    // "Overall" only renders in Turkish as "Genel".
+    truthy('language switched to TR on next open', /Genel/.test(env.panel().querySelector('#overall').textContent));
   }
 
   // ── 4. History ───────────────────────────────────────────────────────────
@@ -684,7 +673,7 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
         }
       }
     });
-    env.fire({ action: 'showPanel', query: 'evil.example', type: 'domain' });
+    env.fire({ action: 'showPanel', query: 'evil-cdn.xyz', type: 'domain' });
     await wait(80);
 
     truthy('cert CN/issuer fields produce no live element', !env.panel().querySelector('img'));
@@ -737,6 +726,164 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     truthy('leading = is neutralised', !/(^|\n)"=cmd/.test(csv) && csv.includes('"\'=cmd'));
     truthy('leading @ is neutralised', csv.includes("\"'@SUM"));
     truthy('leading + is neutralised', csv.includes("\"'+HYPERLINK"));
+  }
+
+  // ── CVE lookup ─────────────────────────────────────────────────────────────
+  console.log('\n[cve lookup]');
+  {
+    const env = makeEnv('<body><p>x</p></body>', {
+      replies: {
+        cve: {
+          verdict: 'malicious', id: 'CVE-2021-44228', score: 10, severity: 'CRITICAL',
+          kev: true, summary: 'Apache Log4j2 JNDI features do not protect against attacker controlled LDAP.',
+          link: 'https://cve.circl.lu/cve/CVE-2021-44228'
+        }
+      }
+    });
+    env.fire({ action: 'showPanel', query: 'CVE-2021-44228', type: 'cve' });
+    await wait(80);
+
+    const p = env.panel();
+    truthy('panel opens for a CVE id', !!p);
+    truthy('CVE tab renders the CVSS score', /10/.test(p.querySelector('#pane-cve')?.textContent || ''));
+    truthy('CVE tab flags KEV', /KEV/.test(p.querySelector('#pane-cve')?.textContent || ''));
+    truthy('summary tab shows the description', /Log4j2/.test(p.querySelector('#pane-summary')?.textContent || ''));
+    truthy('graph button is absent for a CVE (nothing to pivot)', !p.querySelector('#graph-btn'));
+    truthy('add-to-case button is absent for a CVE (not an IOC/indicator)', !p.querySelector('#case-btn'));
+  }
+
+  // ── Paste-to-triage ──────────────────────────────────────────────────────
+  console.log('\n[paste-to-triage]');
+  {
+    const env = makeEnv('<body><p>x</p></body>', {
+      triage: {
+        '185.220.101.45': { value: '185.220.101.45', type: 'ip', verdict: 'malicious', note: 'ThreatFox', malware: 'Cobalt Strike' },
+        'evil-cdn.xyz':   { value: 'evil-cdn.xyz', type: 'domain', verdict: 'malicious', note: 'URLhaus', malware: '' }
+      }
+    });
+
+    env.fire({ action: 'showPaste' });
+    await wait(80);
+
+    const p = env.panel();
+    truthy('paste box opens', !!p);
+    const textarea = p.querySelector('#p-text');
+    truthy('has a textarea to paste into', !!textarea);
+
+    textarea.value = 'C2 observed at 185.220.101.45, staging on evil-cdn.xyz, and a clean host 8.8.8.8.';
+    p.querySelector('#p-run').click();
+    await wait(80);
+
+    const triageMsg = env.sent.find(m => m.action === 'triage');
+    truthy('triage request sent for pasted text', !!triageMsg);
+    const values = triageMsg.iocs.map(i => i.value);
+    truthy('IP extracted from pasted text', values.includes('185.220.101.45'));
+    truthy('domain extracted from pasted text', values.includes('evil-cdn.xyz'));
+
+    const list = env.panel(); // paste box closes, triage list takes over as the (only) shadow host
+    truthy('paste box closed and triage list opened', !list.querySelector('#p-text'));
+    truthy('triage list shows the malicious IP', /185\.220\.101\.45/.test(list.textContent));
+    truthy('triage list shows the malicious domain', /evil-cdn\.xyz/.test(list.textContent));
+  }
+  {
+    const env = makeEnv('<body><p>x</p></body>');
+    env.fire({ action: 'showPaste' });
+    await wait(80);
+
+    const p = env.panel();
+    p.querySelector('#p-text').value = 'no indicators in this sentence at all';
+    p.querySelector('#p-run').click();
+    await wait(20);
+
+    truthy('no triage request sent when nothing was found', !env.sent.some(m => m.action === 'triage'));
+    truthy('paste box stays open so the text can be edited', !!env.panel().querySelector('#p-text'));
+  }
+
+  // ── Email header analysis ────────────────────────────────────────────────
+  console.log('\n[email header analysis]');
+  {
+    const headers = [
+      'Authentication-Results: mx.google.com;',
+      '       dkim=pass header.i=@example.com header.s=default header.b=abcd;',
+      '       spf=fail (google.com: domain of spoof@evil-sender.test does not designate 45.33.32.156 as permitted sender) smtp.mailfrom=spoof@evil-sender.test;',
+      '       dmarc=fail (p=REJECT sp=REJECT dis=NONE) header.from=example.com',
+      'Received: from mx.google.com by mx-in.example.com; Wed, 01 Jan 2026 10:00:00 -0800',
+      'Received: from mail.evil-sender.test (mail.evil-sender.test [45.33.32.156])',
+      '        by mx.google.com with ESMTPS id abc123',
+      '        for <victim@example.com>; Wed, 01 Jan 2026 09:59:00 -0800',
+      'Received: from internal-relay (internal-relay [10.0.0.5])',
+      '        by mail.evil-sender.test; Wed, 01 Jan 2026 09:58:00 -0800',
+      'From: "CEO" <ceo@example.com>',
+      'Return-Path: <spoof@evil-sender.test>',
+      'Subject: Urgent wire transfer'
+    ].join('\n');
+
+    const env = makeEnv('<body><p>x</p></body>', {
+      triage: {
+        '45.33.32.156': { value: '45.33.32.156', type: 'ip', verdict: 'malicious', note: 'ThreatFox', malware: 'Phishing kit' }
+      },
+      replies: {
+        ipapi: { verdict: 'suspicious', country: 'RU', city: 'Moscow', isp: 'Bad Hosting LLC', as: 'AS12345 Bad Hosting', flags: ['Hosting / DC'] },
+        rdap:  { registrar: 'Fake Registrar Inc', registered: new Date(Date.now() - 3 * 86400000).toISOString() }
+      }
+    });
+
+    env.fire({ action: 'showPaste' });
+    await wait(80);
+
+    const p = env.panel();
+    p.querySelector('#p-text').value = headers;
+    p.querySelector('#p-email').click();
+    await wait(100);
+
+    const results = env.panel();
+    truthy('paste box closed, email results opened', !results.querySelector('#p-text'));
+    truthy('SPF shown as fail', /SPF: fail/i.test(results.textContent));
+    truthy('DKIM shown as pass', /DKIM: pass/i.test(results.textContent));
+    truthy('DMARC shown as fail', /DMARC: fail/i.test(results.textContent));
+    truthy('From address shown', /ceo@example\.com/.test(results.textContent));
+    truthy('spoofing mismatch flagged', /evil-sender\.test/.test(results.textContent));
+    eq('all three hops listed', results.querySelectorAll('.hop-row').length, 3);
+    truthy('private hop labelled', /10\.0\.0\.5/.test(results.textContent) && /private/i.test(results.textContent));
+
+    truthy('originating IP identified as the public sending server, not the internal relay',
+      /45\.33\.32\.156/.test(results.querySelector('#e-origin').textContent));
+    truthy('originating IP geolocation shown', /Moscow/.test(results.querySelector('#e-origin').textContent));
+    truthy('sender domain registrar shown', /Fake Registrar/.test(results.querySelector('#e-domain').textContent));
+    truthy('newly-registered sender domain flagged', /⚠/.test(results.querySelector('#e-domain').textContent));
+    truthy('malicious hop IP colour-coded from the local index', !!results.querySelector('.hop-row .chip-dot.malicious'));
+  }
+  {
+    const env = makeEnv('<body><p>x</p></body>');
+    env.fire({ action: 'showPaste' });
+    await wait(80);
+    const p = env.panel();
+    p.querySelector('#p-text').value = 'just a regular paragraph of text, nothing header-shaped';
+    p.querySelector('#p-email').click();
+    await wait(20);
+    truthy('non-header text is rejected, paste box stays open', !!env.panel().querySelector('#p-text'));
+  }
+  {
+    // A bounce subdomain of the sender's own domain (VERP, standard practice
+    // for bulk/transactional mail) must not be flagged as spoofing.
+    const headers = [
+      'From: "Scout Camp" <noreply@google.com>',
+      'Return-Path: <bounces+abc123@scoutcamp.bounces.google.com>',
+      'Received: from mail.google.com (mail.google.com [64.233.160.1])',
+      '        by mx.example.com; Wed, 01 Jan 2026 09:59:00 -0800'
+    ].join('\n');
+
+    const env = makeEnv('<body><p>x</p></body>', { replies: { ipapi: { verdict: 'clean', country: 'US' } } });
+    env.fire({ action: 'showPaste' });
+    await wait(80);
+    const p = env.panel();
+    p.querySelector('#p-text').value = headers;
+    p.querySelector('#p-email').click();
+    await wait(80);
+
+    const results = env.panel();
+    truthy('legitimate bounce subdomain is not flagged as a mismatch',
+      !/does not match/i.test(results.textContent));
   }
 
   console.log(`\n${pass} passed, ${fail} failed\n`);

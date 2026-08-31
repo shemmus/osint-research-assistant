@@ -98,13 +98,12 @@
       subtitle: 'Threat Intelligence',
       copy: 'Copy', copied: 'Copied',
       minimize: '−', close: '×', restore: '+',
-      langBtn: 'TR',
       loading: (s) => `Querying ${s}…`,
       noData: 'No records found.',
       naService: 'This service does not support this IOC type.',
       openIn: 'View full report',
       verdict: { clean: 'Clean', malicious: 'Malicious', suspicious: 'Suspicious', unknown: 'Unknown' },
-      types: { ip:'IPv4', ipv6:'IPv6', md5:'MD5', sha1:'SHA-1', sha256:'SHA-256', domain:'Domain', url:'URL', email:'Email', unknown:'Unknown' },
+      types: { ip:'IPv4', ipv6:'IPv6', md5:'MD5', sha1:'SHA-1', sha256:'SHA-256', domain:'Domain', url:'URL', email:'Email', cve:'CVE', unknown:'Unknown' },
       // row labels
       country: 'Country', region: 'Region / City', isp: 'ISP', org: 'Organization',
       as: 'AS', hostname: 'Hostname', timezone: 'Timezone', coordinates: 'Coordinates',
@@ -212,6 +211,17 @@
       clearCase: 'Clear', removeItem: 'Remove',
       caseNamePh: 'Case name',
       dlStix: 'STIX 2.1', dlMisp: 'MISP', dlCsv: 'CSV', dlMd: 'Markdown',
+      // paste-to-triage
+      pasteTitle: 'Paste to triage',
+      pastePlaceholder: 'Paste a threat report, an email body, or any text containing IPs, domains, URLs, emails or hashes…',
+      pasteRun: 'Triage', pasteNoIOCs: 'No indicators found in that text.',
+      pasteFailed: 'Triage failed — try again.',
+      // email header analysis
+      emailAnalyze: 'Analyze as email', emailNotHeaders: 'That doesn\'t look like email headers — needs a Received, From or Authentication-Results line.',
+      emailTitle: 'Email headers', emailFrom: 'From', emailHops: 'Hops',
+      emailNoIp: 'no IP found', emailPrivate: 'private', emailOrigin: 'Originating IP',
+      emailSenderDomain: 'Sender domain',
+      emailMismatch: (a, b) => `From: domain (${a}) does not match Return-Path domain (${b}) — a common spoofing sign.`,
       // optional providers
       needsKey: (p) => `Add a ${p} API key in Settings to enable this source.`,
       detections: 'Detections', engines: 'Flagging engines',
@@ -223,13 +233,12 @@
       subtitle: 'Tehdit İstihbaratı',
       copy: 'Kopyala', copied: 'Kopyalandı',
       minimize: '−', close: '×', restore: '+',
-      langBtn: 'EN',
       loading: (s) => `${s} sorgulanıyor…`,
       noData: 'Kayıt bulunamadı.',
       naService: 'Bu servis bu IOC tipi için kullanılamaz.',
       openIn: 'Tam raporu gör',
       verdict: { clean: 'Temiz', malicious: 'Tehlikeli', suspicious: 'Şüpheli', unknown: 'Bilinmiyor' },
-      types: { ip:'IPv4', ipv6:'IPv6', md5:'MD5', sha1:'SHA-1', sha256:'SHA-256', domain:'Domain', url:'URL', email:'E-posta', unknown:'Bilinmiyor' },
+      types: { ip:'IPv4', ipv6:'IPv6', md5:'MD5', sha1:'SHA-1', sha256:'SHA-256', domain:'Domain', url:'URL', email:'E-posta', cve:'CVE', unknown:'Bilinmiyor' },
       country: 'Ülke', region: 'Bölge / Şehir', isp: 'ISP', org: 'Organizasyon',
       as: 'AS', hostname: 'Hostname', timezone: 'Saat Dilimi', coordinates: 'Koordinat',
       flags: 'Bayraklar', openPorts: 'Açık Portlar', cves: 'CVE\'ler', cpes: 'CPE\'ler',
@@ -336,6 +345,17 @@
       clearCase: 'Temizle', removeItem: 'Çıkar',
       caseNamePh: 'Vaka adı',
       dlStix: 'STIX 2.1', dlMisp: 'MISP', dlCsv: 'CSV', dlMd: 'Markdown',
+      // paste-to-triage
+      pasteTitle: 'Yapıştır ve triyaj et',
+      pastePlaceholder: 'Bir tehdit raporu, e-posta metni veya IP, domain, URL, e-posta ya da hash içeren herhangi bir metin yapıştırın…',
+      pasteRun: 'Triyaj et', pasteNoIOCs: 'Bu metinde gösterge bulunamadı.',
+      pasteFailed: 'Triyaj başarısız oldu — tekrar deneyin.',
+      // e-posta header analizi
+      emailAnalyze: 'E-posta olarak analiz et', emailNotHeaders: 'Bu bir e-posta header\'ına benzemiyor — Received, From veya Authentication-Results satırı gerekiyor.',
+      emailTitle: 'E-posta header\'ları', emailFrom: 'Gönderen', emailHops: 'Aktarım noktaları',
+      emailNoIp: 'IP bulunamadı', emailPrivate: 'özel', emailOrigin: 'Kaynak IP',
+      emailSenderDomain: 'Gönderen domaini',
+      emailMismatch: (a, b) => `From: domaini (${a}) ile Return-Path domaini (${b}) uyuşmuyor — yaygın bir sahtecilik işareti.`,
       // optional providers
       needsKey: (p) => `Bu kaynağı açmak için Ayarlar'dan ${p} API anahtarı ekleyin.`,
       detections: 'Tespitler', engines: 'İşaretleyen motorlar',
@@ -459,7 +479,7 @@
       border: 1px solid var(--hair);
     }
     .pill-ip, .pill-ipv6, .pill-md5, .pill-sha1, .pill-sha256,
-    .pill-domain, .pill-url, .pill-email, .pill-unknown {
+    .pill-domain, .pill-url, .pill-email, .pill-cve, .pill-unknown {
       background: var(--surface2); color: var(--text2); border-color: var(--hair);
     }
 
@@ -473,7 +493,6 @@
     }
     .hbtn:hover { color: var(--text); background: var(--surface2); }
     .hbtn:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
-    .hbtn#lang-btn { font-size: 9.5px; font-weight: 600; letter-spacing: .08em; width: auto; padding: 0 7px; }
 
     /* ── Query ───────────────────────────────────────────────────────────── */
     #qbar {
@@ -558,7 +577,7 @@
     /* ── Tabs (status dots live here now — the chip row is gone) ─────────── */
     #body { display: flex; flex-direction: column; overflow: hidden; flex: 1; min-height: 0; }
     #tabs {
-      display: flex; overflow-x: auto; flex-shrink: 0;
+      display: flex; overflow-x: auto; overflow-y: hidden; flex-shrink: 0;
       border-bottom: 1px solid var(--hair);
       padding: 0 8px;
       scrollbar-width: none;
@@ -566,7 +585,13 @@
     #tabs::-webkit-scrollbar { display: none; }
     .tab {
       display: flex; align-items: center; gap: 6px;
-      padding: 9px 9px 8px; white-space: nowrap;
+      /* Height is pinned rather than left to font metrics: the row briefly
+         measures much taller than this right after a lookup opens (the
+         browser settling on final glyph metrics for the fallback font list),
+         and an explicit height is the only thing that can't be affected by
+         that — padding/line-height alone still leave the box at the mercy
+         of whatever metrics are in play at that instant. */
+      height: 33px; padding: 0 9px; white-space: nowrap;
       background: none; border: none;
       border-bottom: 1.5px solid transparent;
       margin-bottom: -1px;
@@ -582,12 +607,15 @@
       width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0;
       background: var(--text3); transition: background .2s;
     }
-    .chip-dot.loading    { background: var(--text3); animation: pulse 1.15s ease-in-out infinite; }
+    .chip-dot.pending    { visibility: hidden; }
     .chip-dot.clean      { background: var(--clean); }
     .chip-dot.suspicious { background: var(--susp); }
     .chip-dot.malicious  { background: var(--mal); }
     .chip-dot.error, .chip-dot.na, .chip-dot.unknown { background: var(--text3); opacity: .5; }
-    @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .25 } }
+    @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+    /* Nothing to render, nothing to render wrong — the label itself breathes
+       while its result is in flight, instead of a separate loading shape. */
+    .tab-label.loading, .finding-name.loading { animation: pulse 1.15s ease-in-out infinite; }
 
     /* ── Content ─────────────────────────────────────────────────────────── */
     #content {
@@ -755,12 +783,15 @@
       color: var(--text3); font-size: 11.5px;
     }
     .spinner {
-      width: 16px; height: 16px; border-radius: 50%;
-      border: 1.5px solid var(--hair);
-      border-top-color: var(--text2);
-      animation: spin .65s linear infinite;
+      display: flex; align-items: center; gap: 5px;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner span {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--text3);
+      animation: pulse 1.15s ease-in-out infinite;
+    }
+    .spinner span:nth-child(2) { animation-delay: .15s; }
+    .spinner span:nth-child(3) { animation-delay: .3s; }
 
     .msg {
       padding: 11px 13px; border-radius: var(--r-s);
@@ -879,7 +910,7 @@
   }
   function msg(text, type = 'neutral') { return `<div class="msg ${type}">${esc(text)}</div>`; }
   function loadingEl(name) {
-    return `<div class="loading"><div class="spinner"></div><span>${t('loading', name)}</span></div>`;
+    return `<div class="loading"><div class="spinner"><span></span><span></span><span></span></div><span>${t('loading', name)}</span></div>`;
   }
 
   // ── Renderers ─────────────────────────────────────────────────────────────
@@ -939,6 +970,29 @@
       ${d.cpes?.length ? section(t('cpes')) + tagList(d.cpes) : ''}
       ${d.tags?.length ? section(t('tags')) + tagList(d.tags, 'blue') : ''}
       ${d.hostnames?.length ? section(t('hostnames')) + pvList(d.hostnames, 'domain', 'green') : ''}
+    `;
+  }
+
+  function renderCVE(d) {
+    if (d._na) return msg(t('naService'));
+    if (d.error) return msg(d.error, 'error');
+    const vl = t('verdict')[d.verdict] || d.verdict;
+    const sev = d.kev ? 'critical'
+              : d.severity ? String(d.severity).toLowerCase()
+              : d.score >= 9 ? 'critical' : d.score >= 7 ? 'high' : d.score >= 4 ? 'medium' : 'low';
+    const detail = d.score != null ? `${t('cvss')} ${d.score}${d.severity ? ' · ' + d.severity : ''}` : '';
+    return `
+      ${verdict(d.verdict, vl, detail)}
+      <div class="cve-card sev-${esc(sev)}">
+        <div class="cve-head">
+          <span class="cve-id">${esc(d.id)}</span>
+          ${d.score != null ? `<span class="cve-score">${esc(t('cvss'))} ${esc(d.score)}</span>` : ''}
+          ${d.severity ? `<span class="cve-score">${esc(d.severity)}</span>` : ''}
+          ${d.kev ? `<span class="cve-score kev">KEV</span>` : ''}
+        </div>
+        ${d.summary ? `<div class="cve-summary">${esc(d.summary)}</div>` : ''}
+      </div>
+      ${d.link ? extLink(d.link, 'CIRCL') : ''}
     `;
   }
 
@@ -1135,7 +1189,7 @@
   function renderSummary(_d, type) {
     const R = state.results;
     const has = Object.keys(R).length;
-    if (!has) return `<div class="loading"><div class="spinner"></div><span>${esc(t('waiting'))}</span></div>`;
+    if (!has) return `<div class="loading"><div class="spinner"><span></span><span></span><span></span></div><span>${esc(t('waiting'))}</span></div>`;
 
     const good = id => { const r = R[id]; return r && !r._na && !r.error ? r : null; };
     const facts = [];
@@ -1209,11 +1263,18 @@
         const fl = [m.disposable && t('disposable'), m.spam && t('spam')].filter(Boolean);
         if (fl.length) facts.push([t('flags'), fl.join(', ')]);
       }
+    } else if (type === 'cve') {
+      const cv = good('cve');
+      if (cv) {
+        if (cv.score != null) facts.push([t('cvss'), `${cv.score}${cv.severity ? ` · ${cv.severity}` : ''}`]);
+        facts.push(['KEV', cv.kev ? t('yes') : t('no')]);
+        if (cv.summary) facts.push([t('summary'), cv.summary]);
+      }
     }
 
     const lines = activeServices(type).map(s => {
       const r = R[s.id];
-      if (!r) return { s, cls: 'loading', txt: t('pending') };
+      if (!r) return { s, cls: 'pending', txt: t('pending') };
       if (r._na) return null;
       if (r.error) return { s, cls: 'error', txt: r.error };
       return { s, cls: r.verdict || 'unknown', txt: summarize(s.id, r).replace(/\*\*/g, '') };
@@ -1227,7 +1288,7 @@
       ${lines.map(l => `
         <div class="finding">
           <span class="chip-dot ${esc(l.cls)}"></span>
-          <span class="finding-name">${esc(l.s.label)}</span>
+          <span class="finding-name${l.cls === 'pending' ? ' loading' : ''}">${esc(l.s.label)}</span>
           <span class="finding-txt">${esc(l.txt)}</span>
         </div>`).join('')}
       <div class="pivot-hint">${esc(t('pivotHint'))}</div>
@@ -1377,6 +1438,7 @@
     { id: 'circl',      label: 'Known Files',  types: ['md5','sha1','sha256'],           render: renderCIRCL },
     { id: 'emailrep',   label: 'mailcheck.ai', types: ['email'],                         render: renderEmailRep },
     { id: 'urlscan',    label: 'URLScan.io',   types: ['domain','url'],                  render: renderURLScan },
+    { id: 'cve',        label: 'CVE Database', types: ['cve'],                           render: renderCVE },
   ];
 
   // Optional services only appear once their key exists — an empty tab that
@@ -1403,10 +1465,24 @@
     return { verdict: worst, flagged, total: vals.length };
   }
 
-  function paintOverall(wrap) {
+  function paintOverall(wrap, type) {
     const el = wrap.querySelector('#overall');
-    const a  = aggregate();
-    if (!el || !a) return;
+    if (!el) return;
+    const a = aggregate();
+    if (!a) {
+      // Nothing to aggregate yet. Once every dispatched service has actually
+      // reported and there is still no verdict, stop saying "waiting" — that
+      // would imply something is still in flight when nothing is.
+      const done = Object.keys(state.results).length >= activeServices(type).length;
+      if (done) {
+        el.className = 'overall unknown';
+        el.innerHTML =
+          `<span class="overall-dot"></span>` +
+          `<span class="overall-label">${esc(t('overall'))}</span>` +
+          `<span class="overall-detail">${esc(t('overallUnknown'))}</span>`;
+      }
+      return;
+    }
     el.className = `overall ${a.verdict}`;
     const detail = a.flagged ? t('overallDetail', a.flagged, a.total)
                  : a.verdict === 'unknown' ? t('overallUnknown')
@@ -1528,12 +1604,39 @@
   const SCAN_PATTERNS = [
     // Trailing "." is allowed (sentence end) but ".<digit>" is not (version strings).
     { type: 'ip',     re: new RegExp(`(?<![\\w.])${OCTET}(?:\\.${OCTET}){3}(?![\\w])(?!\\.\\d)`, 'g') },
+    { type: 'cve',    re: /\bCVE-\d{4}-\d{4,7}\b/gi },
     { type: 'sha256', re: /(?<![a-fA-F0-9])[a-fA-F0-9]{64}(?![a-fA-F0-9])/g },
     { type: 'sha1',   re: /(?<![a-fA-F0-9])[a-fA-F0-9]{40}(?![a-fA-F0-9])/g },
     { type: 'md5',    re: /(?<![a-fA-F0-9])[a-fA-F0-9]{32}(?![a-fA-F0-9])/g },
     { type: 'email',  re: /\b[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}\b/g },
     { type: 'domain', re: /\b(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+(?:com|net|org|io|gov|edu|co|uk|de|ru|cn|fr|jp|br|it|ca|au|nl|in|es|info|biz|onion|xyz|site|shop)\b/gi }
   ];
+
+  // Shared by the page scanner (per text node) and by pasted-text triage
+  // (one big string) — collect every pattern's matches, then resolve
+  // overlaps: earliest wins, and on a tie the longer match wins, so
+  // admin@evil.com stays one email rather than becoming a stray domain.
+  function extractHits(text) {
+    const hits = [];
+    for (const pat of SCAN_PATTERNS) {
+      pat.re.lastIndex = 0;
+      let m;
+      while ((m = pat.re.exec(text)) !== null) {
+        if (!m[0]) { pat.re.lastIndex++; continue; }
+        hits.push({ start: m.index, end: m.index + m[0].length, val: m[0], type: pat.type });
+      }
+    }
+    if (!hits.length) return [];
+    hits.sort((a, b) => (a.start - b.start) || ((b.end - b.start) - (a.end - a.start)));
+    const kept = [];
+    let cursor = 0;
+    for (const h of hits) {
+      if (h.start < cursor) continue;
+      kept.push(h);
+      cursor = h.end;
+    }
+    return kept;
+  }
 
   function scanPage() {
     if (scanActive) {
@@ -1589,30 +1692,8 @@
     const markNode = (textNode) => {
       if (found >= MAX_MARKS) { capped = true; return; }
       const text = textNode.textContent;
-
-      // Collect hits from every pattern — a single sentence can hold an IP,
-      // an email and a domain at once.
-      const hits = [];
-      for (const pat of SCAN_PATTERNS) {
-        pat.re.lastIndex = 0;
-        let m;
-        while ((m = pat.re.exec(text)) !== null) {
-          if (!m[0]) { pat.re.lastIndex++; continue; }
-          hits.push({ start: m.index, end: m.index + m[0].length, val: m[0], type: pat.type });
-        }
-      }
-      if (!hits.length) return;
-
-      // Earliest wins; on a tie the longer match wins, so admin@evil.com stays
-      // one email rather than becoming a stray domain.
-      hits.sort((a, b) => (a.start - b.start) || ((b.end - b.start) - (a.end - a.start)));
-      const kept = [];
-      let cursor = 0;
-      for (const h of hits) {
-        if (h.start < cursor) continue;
-        kept.push(h);
-        cursor = h.end;
-      }
+      const kept = extractHits(text);
+      if (!kept.length) return;
 
       const frag = document.createDocumentFragment();
       let last = 0;
@@ -1981,6 +2062,334 @@
 
     makeDraggable(wrap, wrap.querySelector('#header'));
     makeResizable(wrap, wrap.querySelector('#resize'));
+  }
+
+  // ── Email header analysis ───────────────────────────────────────────────────
+  // SPF/DKIM/DMARC and "where did this actually come from" are the first two
+  // things asked in any phishing/BEC triage, and today that means pasting the
+  // same header block into two or three different external tools. This reuses
+  // the paste box, and the exact same IP/domain lookups the rest of the
+  // extension already has — one live IP lookup for the true origin, one RDAP
+  // lookup for the From: domain, and the free local index for every hop.
+  function unfoldHeaders(raw) {
+    // RFC 5322 continuation: a line starting with space/tab belongs to the
+    // header above it, not a new header of its own.
+    return String(raw).replace(/\r\n/g, '\n').split('\n').reduce((lines, line) => {
+      if (/^[ \t]/.test(line) && lines.length) lines[lines.length - 1] += ' ' + line.trim();
+      else lines.push(line);
+      return lines;
+    }, []);
+  }
+
+  const PRIVATE_IP_RE = /^(?:10\.|127\.|192\.168\.|169\.254\.)|^172\.(?:1[6-9]|2\d|3[01])\./;
+
+  // Big senders route bounces through a subdomain of their own domain
+  // (scoutcamp.bounces.google.com for mail From: google.com) — completely
+  // normal VERP practice, not spoofing. Comparing registrable domains instead
+  // of full hostnames is what tells that apart from an actually unrelated
+  // Return-Path domain.
+  const TWO_LABEL_SUFFIXES = new Set([
+    'co.uk', 'org.uk', 'gov.uk', 'ac.uk', 'net.uk', 'sch.uk', 'nhs.uk', 'police.uk',
+    'co.jp', 'ne.jp', 'or.jp', 'ac.jp', 'go.jp',
+    'com.au', 'net.au', 'org.au', 'edu.au', 'gov.au', 'id.au',
+    'co.nz', 'net.nz', 'org.nz', 'govt.nz',
+    'co.in', 'net.in', 'org.in', 'firm.in', 'gen.in', 'ind.in',
+    'com.tr', 'net.tr', 'org.tr', 'gov.tr', 'edu.tr',
+    'com.br', 'net.br', 'org.br', 'gov.br',
+    'co.za', 'net.za', 'org.za', 'gov.za', 'web.za',
+    'com.mx', 'net.mx', 'org.mx', 'gob.mx',
+    'co.il', 'net.il', 'org.il', 'gov.il',
+    'com.cn', 'net.cn', 'org.cn', 'gov.cn',
+    'co.kr', 'ne.kr', 'or.kr', 'go.kr',
+    'com.sg', 'net.sg', 'org.sg', 'gov.sg',
+    'com.hk', 'net.hk', 'org.hk', 'gov.hk',
+    'com.tw', 'net.tw', 'org.tw', 'gov.tw',
+    'com.ar', 'net.ar', 'org.ar', 'gob.ar',
+    'co.id', 'net.id', 'org.id', 'go.id',
+    'com.my', 'net.my', 'org.my', 'gov.my'
+  ]);
+
+  function registrableDomain(host) {
+    const labels = String(host).toLowerCase().split('.').filter(Boolean);
+    if (labels.length <= 2) return labels.join('.');
+    const lastTwo = labels.slice(-2).join('.');
+    const take = TWO_LABEL_SUFFIXES.has(lastTwo) ? 3 : 2;
+    return labels.slice(-take).join('.');
+  }
+
+  function parseEmailHeaders(raw) {
+    const lines = unfoldHeaders(raw);
+    const hasHeaders = lines.some(l => /^(Received|From|Authentication-Results|Return-Path)\s*:/i.test(l));
+    if (!hasHeaders) return null;
+
+    const get = (name) => lines
+      .filter(l => new RegExp(`^${name}\\s*:`, 'i').test(l))
+      .map(l => l.replace(new RegExp(`^${name}\\s*:`, 'i'), '').trim());
+
+    // Authentication-Results can appear once per receiving hop; the topmost
+    // one is the one the final inbox actually trusted.
+    const authLine = get('Authentication-Results')[0] || '';
+    const pick = (k) => (authLine.match(new RegExp(`\\b${k}=(\\w+)`, 'i')) || [])[1]?.toLowerCase() || null;
+    const auth = { spf: pick('spf'), dkim: pick('dkim'), dmarc: pick('dmarc') };
+
+    const hops = get('Received').map(line => {
+      // MTAs record the connecting peer as "[x.x.x.x]" or "(x.x.x.x)"; a bare
+      // hostname earlier in the same line is the claimed name, not the peer.
+      const bracketed = [...line.matchAll(/[\[(]((?:\d{1,3}\.){3}\d{1,3})[\])]/g)].map(m => m[1]);
+      const any = [...line.matchAll(/(?:\d{1,3}\.){3}\d{1,3}/g)].map(m => m[0]);
+      const ip = bracketed[0] || any[0] || null;
+      return { ip, private: ip ? PRIVATE_IP_RE.test(ip) : false };
+    });
+    // Received headers are prepended by each hop as a message travels, so the
+    // topmost is the newest — the true origin is the last one still carrying
+    // a public IP.
+    const originating = hops.slice().reverse().find(h => h.ip && !h.private) || null;
+
+    const fromLine = get('From')[0] || '';
+    const fromEmail = (fromLine.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/) || [])[0] || null;
+    const fromDomain = fromEmail ? fromEmail.split('@')[1].toLowerCase() : null;
+
+    const returnPath = (get('Return-Path')[0] || '').match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/)?.[0] || null;
+    const returnDomain = returnPath ? returnPath.split('@')[1].toLowerCase() : null;
+
+    return {
+      auth, hops, originating, fromEmail, fromDomain, returnPath, returnDomain,
+      mismatch: !!(fromDomain && returnDomain &&
+        registrableDomain(fromDomain) !== registrableDomain(returnDomain))
+    };
+  }
+
+  let emailHost = null;
+
+  function closeEmailResults() {
+    if (emailHost) { emailHost.remove(); emailHost = null; }
+  }
+
+  function showEmailResults(parsed) {
+    closeEmailResults();
+
+    emailHost = document.createElement('div');
+    if (resolveTheme() === 'light') emailHost.classList.add('light');
+    const sh = emailHost.attachShadow({ mode: 'open' });
+    document.body.appendChild(emailHost);
+
+    const style = document.createElement('style');
+    style.textContent = CSS + `
+      #panel { left: 18px; right: auto; width: 440px; }
+      .auth-row { display: flex; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--hair2); }
+      .auth-badge {
+        flex: 1; text-align: center; padding: 8px 6px; border-radius: var(--r-s);
+        font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase;
+        background: var(--surface2); color: var(--text3); border: 1px solid var(--hair);
+      }
+      .auth-badge.pass { background: var(--clean-bg); color: var(--clean); border-color: color-mix(in srgb, var(--clean) 30%, transparent); }
+      .auth-badge.fail { background: var(--mal-bg); color: var(--mal); border-color: color-mix(in srgb, var(--mal) 30%, transparent); }
+      .hop-row { display: flex; align-items: center; gap: 9px; padding: 7px 14px; border-bottom: 1px solid var(--hair2); font-size: 11.5px; }
+      .hop-ip { font-family: var(--mono); color: var(--text); flex: 1; }
+      .hop-tag { font-size: 9.5px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; }
+    `;
+    sh.appendChild(style);
+
+    const authBadge = (label, v) => {
+      const cls = v === 'pass' ? 'pass' : (v && v !== 'none') ? 'fail' : '';
+      return `<div class="auth-badge ${cls}">${esc(label)}: ${esc(v || '—')}</div>`;
+    };
+
+    const wrap = document.createElement('div');
+    wrap.id = 'panel';
+    wrap.innerHTML = `
+      <div id="header">
+        <span id="logo">OSINT</span>
+        <span class="type-pill">${esc(t('emailTitle'))}</span>
+        <button class="hbtn" id="e-close">×</button>
+      </div>
+      <div class="auth-row">
+        ${authBadge('SPF', parsed.auth.spf)}
+        ${authBadge('DKIM', parsed.auth.dkim)}
+        ${authBadge('DMARC', parsed.auth.dmarc)}
+      </div>
+      <div id="content">
+        ${parsed.fromEmail ? `<div class="row"><span class="row-key">${esc(t('emailFrom'))}</span><span class="row-val">${esc(parsed.fromEmail)}</span></div>` : ''}
+        ${parsed.mismatch ? `<div class="msg error" style="margin:10px 14px">${esc(t('emailMismatch', parsed.fromDomain, parsed.returnDomain))}</div>` : ''}
+        <div id="e-origin"></div>
+        <div id="e-domain"></div>
+        ${parsed.hops.length ? `
+          <div class="section">${esc(t('emailHops'))} (${parsed.hops.length})</div>
+          <div id="e-hoplist">
+            ${parsed.hops.map((h, i) => `
+              <div class="hop-row">
+                <span class="chip-dot" id="hop-dot-${i}"></span>
+                <span class="hop-ip">${esc(h.ip || t('emailNoIp'))}</span>
+                <span class="hop-tag">${h.private ? esc(t('emailPrivate')) : ''}</span>
+              </div>`).join('')}
+          </div>` : ''}
+      </div>
+    `;
+    sh.appendChild(wrap);
+
+    wrap.querySelectorAll('.chip-dot').forEach(d => { d.style.display = 'inline-block'; });
+    wrap.querySelector('#e-close').onclick = closeEmailResults;
+
+    // Grade every public hop IP for free against the local index.
+    const publicHops = parsed.hops.map((h, i) => ({ ...h, i })).filter(h => h.ip && !h.private);
+    if (publicHops.length) {
+      chrome.runtime.sendMessage(
+        { action: 'triage', iocs: publicHops.map(h => ({ value: h.ip, type: 'ip' })) },
+        (res) => {
+          if (chrome.runtime.lastError || !res || res.error) return;
+          const byVal = new Map(res.results.map(r => [r.value, r]));
+          publicHops.forEach(h => {
+            const r = byVal.get(h.ip);
+            const dot = wrap.querySelector(`#hop-dot-${h.i}`);
+            if (dot && r) dot.className = `chip-dot ${r.verdict}`;
+          });
+        }
+      );
+    }
+
+    // One live lookup for the actual origin — geolocation is worth an API
+    // call per email, not per hop.
+    if (parsed.originating) {
+      const originEl = wrap.querySelector('#e-origin');
+      originEl.innerHTML = loadingEl(parsed.originating.ip);
+      chrome.runtime.sendMessage(
+        { action: 'fetchAPI', service: 'ipapi', query: parsed.originating.ip, type: 'ip' },
+        (res) => {
+          if (chrome.runtime.lastError || !res || res._na || res.error) { originEl.innerHTML = ''; return; }
+          originEl.innerHTML =
+            section(`${t('emailOrigin')}: ${esc(parsed.originating.ip)}`) +
+            row(t('location'), [res.city, res.region, res.country].filter(Boolean).join(', ')) +
+            row(t('network'), [res.isp, res.as].filter(Boolean).join(' · ')) +
+            (res.flags?.length ? row(t('flags'), res.flags.join(', ')) : '');
+        }
+      );
+    }
+
+    if (parsed.fromDomain) {
+      const domainEl = wrap.querySelector('#e-domain');
+      domainEl.innerHTML = loadingEl(parsed.fromDomain);
+      chrome.runtime.sendMessage(
+        { action: 'fetchAPI', service: 'rdap', query: parsed.fromDomain, type: 'domain' },
+        (res) => {
+          if (chrome.runtime.lastError || !res || res._na || res.error) { domainEl.innerHTML = ''; return; }
+          const days = res.registered ? Math.floor((Date.now() - new Date(res.registered)) / 86400000) : null;
+          domainEl.innerHTML =
+            section(`${t('emailSenderDomain')}: ${esc(parsed.fromDomain)}`) +
+            (res.registrar ? row(t('registrar'), res.registrar) : '') +
+            (days != null ? row(t('domainAgeK'), t('daysOld', days) + (days < 30 ? ' ⚠' : '')) : '');
+        }
+      );
+    }
+
+    makeDraggable(wrap, wrap.querySelector('#header'));
+  }
+
+  // ── Paste-to-triage ─────────────────────────────────────────────────────────
+  // Page triage only reaches indicators that are already on a page you can
+  // inject a content script into. A report pasted from Slack, an email body,
+  // or a PDF you can only copy text out of has nowhere to land — this gives
+  // it one, running the exact same zero-cost local-index triage.
+  let pasteHost = null;
+
+  function closePasteBox() {
+    if (pasteHost) { pasteHost.remove(); pasteHost = null; }
+  }
+
+  function showPasteBox() {
+    closePasteBox();
+
+    pasteHost = document.createElement('div');
+    if (resolveTheme() === 'light') pasteHost.classList.add('light');
+    const sh = pasteHost.attachShadow({ mode: 'open' });
+    document.body.appendChild(pasteHost);
+
+    const style = document.createElement('style');
+    style.textContent = CSS + `
+      #panel { left: 18px; right: auto; width: 420px; }
+      #p-text {
+        width: 100%; height: 200px; resize: vertical;
+        background: var(--surface); color: var(--text);
+        border: 1px solid var(--hair); border-radius: var(--r-s);
+        padding: 10px; font-family: var(--mono); font-size: 12px;
+        line-height: 1.5; outline: none;
+      }
+      #p-text:focus { border-color: var(--accent); }
+      #p-text::placeholder { color: var(--text3); font-family: var(--font); }
+      .cbar { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 14px;
+              border-top: 1px solid var(--hair); flex-shrink: 0; }
+      .cbtn {
+        font-family: var(--font); font-size: 11.5px; font-weight: 500;
+        padding: 6px 11px; border-radius: 7px; cursor: pointer;
+        background: var(--surface2); border: 1px solid var(--hair); color: var(--text2);
+        transition: .14s;
+      }
+      .cbtn:hover { color: var(--text); border-color: var(--raise); }
+      .cbtn:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+      .cbtn.primary { background: var(--accent-d); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+      .cbtn.primary:hover { border-color: var(--accent); }
+    `;
+    sh.appendChild(style);
+
+    const wrap = document.createElement('div');
+    wrap.id = 'panel';
+    wrap.innerHTML = `
+      <div id="header">
+        <span id="logo">OSINT</span>
+        <span class="type-pill">${esc(t('pasteTitle'))}</span>
+        <button class="hbtn" id="p-close">×</button>
+      </div>
+      <div style="padding:14px 14px 0">
+        <textarea id="p-text" placeholder="${esc(t('pastePlaceholder'))}" spellcheck="false"></textarea>
+      </div>
+      <div class="cbar">
+        <button class="cbtn primary" id="p-run">${esc(t('pasteRun'))}</button>
+        <button class="cbtn" id="p-email">${esc(t('emailAnalyze'))}</button>
+      </div>
+    `;
+    sh.appendChild(wrap);
+
+    const textEl = wrap.querySelector('#p-text');
+    wrap.querySelector('#p-close').onclick = closePasteBox;
+    wrap.querySelector('#p-email').onclick = () => {
+      const parsed = parseEmailHeaders(textEl.value);
+      if (!parsed) { toast(t('emailNotHeaders'), 'error'); return; }
+      closePasteBox();
+      showEmailResults(parsed);
+    };
+    wrap.querySelector('#p-run').onclick = () => {
+      const hits = extractHits(textEl.value);
+      if (!hits.length) { toast(t('pasteNoIOCs'), 'error'); return; }
+
+      const seen = new Map();
+      hits.forEach(h => {
+        const k = `${h.type}:${h.val.toLowerCase()}`;
+        if (!seen.has(k)) seen.set(k, { value: h.val, type: h.type });
+      });
+      const all = [...seen.values()];
+      const items = all.slice(0, MAX_TRIAGE);
+      const omitted = all.length - items.length;
+
+      chrome.runtime.sendMessage(
+        { action: 'triage', iocs: items.map(i => ({ value: i.value, type: i.type })) },
+        (res) => {
+          if (chrome.runtime.lastError || !res || res.error) { toast(t('pasteFailed'), 'error'); return; }
+          const byKey = new Map(res.results.map(r => [`${r.type}:${r.value}`, r]));
+          items.forEach(it => {
+            const r = byKey.get(`${it.type}:${it.value}`);
+            if (!r) return;
+            it.verdict = r.verdict; it.note = r.note; it.malware = r.malware;
+          });
+          const order = { malicious: 0, suspicious: 1, unknown: 2, clean: 3 };
+          items.sort((a, b) => (order[a.verdict] ?? 9) - (order[b.verdict] ?? 9) || a.value.localeCompare(b.value));
+          state.triage = { loading: false, items, total: items.length, omitted, indexedAt: res.indexedAt };
+          closePasteBox();
+          showTriageList();
+        }
+      );
+    };
+
+    textEl.focus();
+    makeDraggable(wrap, wrap.querySelector('#header'));
   }
 
   function focusIOC(it) {
@@ -2831,7 +3240,7 @@
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   }
 
-  function buildPanel(query, type, { fetch = true } = {}) {
+  function buildPanel(query, type) {
     if (host) host.remove();
     host = document.createElement('div');
     if (resolveTheme() === 'light') host.classList.add('light');
@@ -2854,24 +3263,27 @@
         <span id="logo">OSINT</span>
         <span id="htitle">${esc(t('subtitle'))}</span>
         <span class="type-pill pill-${esc(type)}">${esc(typeLabel)}</span>
-        <button class="hbtn" id="lang-btn">${esc(t('langBtn'))}</button>
         <button class="hbtn" id="min-btn">${t('minimize')}</button>
         <button class="hbtn" id="close-btn">${t('close')}</button>
       </div>
       <div id="qbar">
         <span id="qtext" title="${esc(query)}">${esc(query)}</span>
         ${GRAPHABLE.includes(type) ? `<button id="graph-btn"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="5" cy="6" r="3" fill="currentColor"/><circle cx="19" cy="6" r="3" fill="currentColor"/><circle cx="12" cy="19" r="3" fill="currentColor"/><path d="M7.5 7.5L10 16M16.5 7.5L14 16" stroke="currentColor" stroke-width="1.6"/></svg>${esc(t('graphBtn'))}</button>` : ''}
-        <button id="case-btn">${esc(t('addToCase'))}</button>
+        ${type !== 'cve' ? `<button id="case-btn">${esc(t('addToCase'))}</button>` : ''}
         <button id="report-btn">${esc(t('report'))}</button>
         <button id="copy-btn">${esc(t('copy'))}</button>
       </div>
       ${state.defanged ? `<div class="defang-note">${esc(t('defangedFrom', state.original))}</div>` : ''}
-      <div id="overall" class="overall unknown"></div>
+      <div id="overall" class="overall unknown">
+        <span class="overall-dot"></span>
+        <span class="overall-label">${esc(t('overall'))}</span>
+        <span class="overall-detail">${esc(t('waiting'))}</span>
+      </div>
       <div id="body">
         <div id="tabs">
           ${relevant.map(s => `
             <button class="tab${s.virtual ? ' tab-summary' : ''}" data-svc="${esc(s.id)}">
-              ${s.virtual ? '' : `<span class="chip-dot loading" id="tdot-${esc(s.id)}"></span>`}${esc(s.label)}
+              ${s.virtual ? '' : `<span class="chip-dot pending" id="tdot-${esc(s.id)}"></span>`}<span class="tab-label${s.virtual ? '' : ' loading'}" id="tlabel-${esc(s.id)}">${esc(s.label)}</span>
             </button>`).join('')}
         </div>
         <div id="content">
@@ -2905,12 +3317,6 @@
       const min = wrap.classList.toggle('minimized');
       wrap.querySelector('#min-btn').textContent = min ? t('restore') : t('minimize');
     };
-    wrap.querySelector('#lang-btn').onclick = () => {
-      state.lang = state.lang === 'en' ? 'tr' : 'en';
-      state.settings.lang = state.lang;
-      saveSettings();
-      rebuildPanel(query, type);
-    };
     wrap.querySelector('#copy-btn').onclick = (e) => {
       copyText(query, t('copiedIndicator')).then(ok => {
         if (ok) flash(e.target, t('copied'), t('copy'));
@@ -2918,7 +3324,8 @@
     };
     const gBtn = wrap.querySelector('#graph-btn');
     if (gBtn) gBtn.onclick = () => openGraph(query, type);
-    wrap.querySelector('#case-btn').onclick = (e) => {
+    const caseBtn = wrap.querySelector('#case-btn');
+    if (caseBtn) caseBtn.onclick = (e) => {
       addToCase(caseEntry(query, type, state.results)).then(c => {
         flash(e.target, t('addedToCase'), t('addToCase'));
         toast(t('caseAdded', query, c.items.length), 'ok');
@@ -2948,7 +3355,7 @@
     makeResizable(wrap, wrap.querySelector('#resize'));
 
     // `relevant` carries the virtual Summary tab; only real services get queried.
-    if (fetch) services.forEach(s => fetchService(wrap, s, query, type));
+    services.forEach(s => fetchService(wrap, s, query, type));
   }
 
   function flash(btn, msgText, restore) {
@@ -2969,17 +3376,6 @@
     try { chrome.storage.local.set({ osint_box: state.box }); } catch (_) {}
   }
 
-  // Re-render in the other language using results we already have — services
-  // still in flight keep their spinner and land through their own callback.
-  function rebuildPanel(query, type) {
-    buildPanel(query, type, { fetch: false });
-    const wrap = shadow.querySelector('#panel');
-    activeServices(type).forEach(s => {
-      if (state.results[s.id] !== undefined) applyResult(wrap, s, state.results[s.id], type);
-      else fetchService(wrap, s, query, type);
-    });
-  }
-
   function setActive(wrap, svcId) {
     activeTab = svcId;
     wrap.querySelectorAll('.tab').forEach(el => el.classList.toggle('active', el.dataset.svc === svcId));
@@ -2998,13 +3394,15 @@
   function applyResult(wrap, svc, result, type) {
     const pane = wrap.querySelector(`#pane-${svc.id}`);
     const tdot = wrap.querySelector(`#tdot-${svc.id}`);
+    const tlabel = wrap.querySelector(`#tlabel-${svc.id}`);
     if (pane) {
       pane.innerHTML = svc.render(result, type) +
         (result._cached ? `<div style="margin-top:14px"><span class="cached-badge">${esc(t('cached'))}</span></div>` : '');
     }
     const cls = result._na ? 'na' : result.error ? 'error' : (result.verdict || 'unknown');
     if (tdot) tdot.className = `chip-dot ${cls}`;
-    paintOverall(wrap);
+    if (tlabel) tlabel.classList.remove('loading');
+    paintOverall(wrap, type);
 
     const sum = wrap.querySelector('#pane-summary');
     if (sum) sum.innerHTML = renderSummary(null, type);
@@ -3076,6 +3474,9 @@
     }
     if (msg.action === 'showCase') {
       ready.then(refreshSettings).then(showCase);
+    }
+    if (msg.action === 'showPaste') {
+      ready.then(refreshSettings).then(showPasteBox);
     }
   });
 })();

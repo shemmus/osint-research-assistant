@@ -22,7 +22,8 @@ const SERVICES = [
   { id: 'ripe',       label: 'RIPEstat',          types: 'IPv4, IPv6', nc: true },
   { id: 'mhr',        label: 'Team Cymru MHR',    types: 'MD5, SHA-1', nc: true },
   { id: 'circl',      label: 'CIRCL HASHLOOKUP',  types: 'MD5, SHA-1, SHA-256' },
-  { id: 'emailrep',   label: 'mailcheck.ai',      types: 'Email' }
+  { id: 'emailrep',   label: 'mailcheck.ai',      types: 'Email' },
+  { id: 'cve',        label: 'CVE Database',      types: 'CVE' }
 ];
 
 const SVC_DESC = {
@@ -40,7 +41,8 @@ const SVC_DESC = {
     ripe: 'Which AS announces this address, and how large that network is',
     mhr: 'Is this hash known malware? Returns the antivirus detection rate',
     circl: 'Is this hash a known legitimate file? (NSRL known-good database)',
-    emailrep: 'Disposable address, spam and MX checks'
+    emailrep: 'Disposable address, spam and MX checks',
+    cve: 'CVSS score, severity and CISA KEV (actively exploited) status'
   },
   tr: {
     ipapi: 'Coğrafi konum, ISP, proxy ve VPN tespiti',
@@ -56,7 +58,8 @@ const SVC_DESC = {
     ripe: 'Bu adresi hangi AS duyuruyor ve o ağ ne kadar büyük',
     mhr: 'Bu hash bilinen zararlı yazılım mı? Antivirüs tespit oranını verir',
     circl: 'Bu hash bilinen meşru bir dosya mı? (NSRL temiz dosya veritabanı)',
-    emailrep: 'Geçici adres, spam ve MX kontrolü'
+    emailrep: 'Geçici adres, spam ve MX kontrolü',
+    cve: 'CVSS skoru, önem derecesi ve CISA KEV (aktif istismar) durumu'
   }
 };
 
@@ -70,6 +73,8 @@ const UI = {
     h2d: 'Results open in a floating panel on the page. The Summary tab answers the question; the other tabs show the detail.',
     h3: 'Scan a whole page for indicators',
     h3d: 'Ctrl+Shift+U, or the button in the popup. Every IP, domain, email and hash on the page gets underlined — click any to look it up.',
+    h6: 'Or paste a report straight in',
+    h6d: 'The "Paste" button in the popup triages text that isn\'t on any page — an email body, a Slack message, text copied from a PDF. Same zero-cost local index, no page required. In that same box, "Analyze as email" checks SPF/DKIM/DMARC, finds the true originating IP behind the Received chain, and flags a From:/Return-Path mismatch.',
     h5: 'Walk the infrastructure with the pivot graph',
     h5d: 'Looking up an IP, domain, URL or ASN shows a highlighted Graph button next to the result. Opens a node map — IP → announcing AS → other prefixes on that AS; domain → resolved addresses → name servers → subdomains from certificate transparency. Double-click a node to expand it.',
     h4: 'Supported indicators',
@@ -86,7 +91,7 @@ const UI = {
     vtDesc: '70+ antivirus engines for IPs, domains and file hashes. Free tier: 4 requests/min.',
     shodanDesc: 'Full host detail: banners, product versions and CVEs beyond the free InternetDB view.',
     general: 'General', services: 'Services', shortcuts: 'Keyboard shortcuts', data: 'Data',
-    lang: 'Language', langD: 'Applies to the results panel and this page.',
+    lang: 'Language', langD: 'Applies to the toolbar popup, the results panel and this page.',
     theme: 'Panel theme', themeD: 'Auto follows your system setting.',
     auto: 'Auto', dark: 'Dark', light: 'Light',
     remember: 'Remember panel position', rememberD: 'Reopen the panel where you last dragged it.',
@@ -109,6 +114,8 @@ const UI = {
     h2d: 'Sonuçlar sayfada kayan bir panelde açılır. Özet sekmesi sorunun cevabını verir, diğer sekmeler ayrıntıyı gösterir.',
     h3: 'Tüm sayfayı göstergeler için tarayın',
     h3d: 'Ctrl+Shift+U veya penceredeki düğme. Sayfadaki her IP, domain, e-posta ve hash altı çizili olur — tıklayarak sorgularsınız.',
+    h6: 'Ya da bir raporu direkt yapıştırın',
+    h6d: 'Popup\'taki "Yapıştır" düğmesi, herhangi bir sayfada olmayan metni triyaj eder — bir e-posta metni, bir Slack mesajı, PDF\'ten kopyalanan yazı. Aynı sıfır maliyetli yerel indeks, sayfa gerekmez. Aynı kutuda "E-posta olarak analiz et" ile SPF/DKIM/DMARC kontrol edilir, Received zincirindeki gerçek kaynak IP bulunur ve From:/Return-Path uyuşmazlığı işaretlenir.',
     h5: 'Pivot grafiği ile altyapıyı gezin',
     h5d: 'Bir IP, domain, URL veya ASN sorguladığınızda sonucun yanında vurgulanmış bir Grafik düğmesi belirir. Bir düğüm haritası açılır — IP → duyuran AS → o AS\'nin diğer prefix\'leri; domain → çözümlenen adresler → name server\'lar → sertifika şeffaflığından alt domainler. Bir düğüme çift tıklayarak genişletin.',
     h4: 'Desteklenen göstergeler',
@@ -125,7 +132,7 @@ const UI = {
     vtDesc: 'IP, domain ve dosya hash\'leri için 70+ antivirüs motoru. Ücretsiz kota: dakikada 4 istek.',
     shodanDesc: 'Tam sunucu detayı: banner\'lar, ürün sürümleri ve ücretsiz InternetDB\'nin ötesinde CVE\'ler.',
     general: 'Genel', services: 'Servisler', shortcuts: 'Klavye kısayolları', data: 'Veri',
-    lang: 'Dil', langD: 'Sonuç paneline ve bu sayfaya uygulanır.',
+    lang: 'Dil', langD: 'Araç çubuğu penceresine, sonuç paneline ve bu sayfaya uygulanır.',
     theme: 'Panel teması', themeD: 'Otomatik, sistem ayarını takip eder.',
     auto: 'Oto', dark: 'Koyu', light: 'Açık',
     remember: 'Panel konumunu hatırla', rememberD: 'Paneli en son sürüklediğiniz yerde açar.',
@@ -189,6 +196,8 @@ function render() {
   $('d-h2').textContent   = u.h2d;
   $('n-h3').textContent   = u.h3;
   $('d-h3').textContent   = u.h3d;
+  $('n-h6').textContent   = u.h6;
+  $('d-h6').textContent   = u.h6d;
   $('n-h5').textContent   = u.h5;
   $('d-h5').textContent   = u.h5d;
   $('n-h4').textContent   = u.h4;
