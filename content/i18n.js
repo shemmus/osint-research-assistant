@@ -122,6 +122,7 @@ const L = {
     feedClean: 'Not in any threat feed. These feeds carry a few thousand current indicators, so this is not evidence the indicator is safe.',
     feedNote: 'Feeds are downloaded once and matched on your device, so a lookup here sends no request.',
     indexedIocs: 'Indexed indicators', updated: 'Updated',
+    feedNeedKey: 'ThreatFox and URLhaus were not checked: they need a free abuse.ch key (Settings).',
     // graph
     graph: 'Pivot graph', graphBtn: 'Graph', fit: 'Fit to view',
     graphHint: 'double-click a node to expand · drag to pan · scroll to zoom',
@@ -277,6 +278,7 @@ const L = {
     feedClean: 'Hiçbir tehdit feed\'inde yok. Bu feed\'ler birkaç bin güncel gösterge içerir, dolayısıyla bu güvenli olduğunun kanıtı değildir.',
     feedNote: 'Feed\'ler bir kez indirilip cihazınızda eşleştirilir, bu yüzden buradaki sorgu hiçbir istek göndermez.',
     indexedIocs: 'İndekslenen gösterge', updated: 'Güncellendi',
+    feedNeedKey: 'ThreatFox ve URLhaus kontrol edilmedi: ücretsiz bir abuse.ch anahtarı gerekiyor (Ayarlar).',
     // graph
     graph: 'Pivot grafiği', graphBtn: 'Grafik', fit: 'Ekrana sığdır',
     graphHint: 'düğüme çift tıkla genişlet · sürükle kaydır · tekerlekle yakınlaştır',

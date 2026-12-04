@@ -11,7 +11,6 @@
     "storage"
   ],
   "host_permissions": [
-    "https://ipinfo.io/*",
     "http://ip-api.com/*",
     "https://internetdb.shodan.io/*",
     "https://api.greynoise.io/*",
@@ -23,15 +22,17 @@
     "https://cve.circl.lu/*",
     "https://api.mailcheck.ai/*",
     "https://urlscan.io/*",
-    "https://threatfox.abuse.ch/*",
-    "https://urlhaus.abuse.ch/*",
     "https://feodotracker.abuse.ch/*",
     "https://openphish.com/*",
     "https://otx.alienvault.com/*",
     "https://stat.ripe.net/*",
     "https://www.virustotal.com/*",
-    "https://api.shodan.io/*",
-    "https://mb-api.abuse.ch/*"
+    "https://api.shodan.io/*"
+  ],
+  "optional_host_permissions": [
+    "https://mb-api.abuse.ch/*",
+    "https://threatfox-api.abuse.ch/*",
+    "https://urlhaus-api.abuse.ch/*"
   ],
   "background": {
     "service_worker": "background.js"

@@ -415,6 +415,26 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     truthy('overall is malicious', p.querySelector('#overall').className.includes('malicious'));
   }
 
+  console.log('\n[abuse.ch key notice in feeds]');
+  {
+    const env = makeEnv('<body><p>x</p></body>', {
+      replies: { feeds: { verdict: 'unknown', hits: [], indexSize: 900, needKey: ['threatfox', 'urlhaus'] } }
+    });
+    env.fire({ action: 'showPanel', query: '203.0.113.9', type: 'ip' });
+    await wait(80);
+    const pane = env.panel().querySelector('#pane-feeds');
+    truthy('feeds pane says ThreatFox and URLhaus were not checked',
+      !!pane && /ThreatFox and URLhaus were not checked/.test(pane.textContent));
+
+    const keyed = makeEnv('<body><p>x</p></body>', {
+      replies: { feeds: { verdict: 'unknown', hits: [], indexSize: 3000, needKey: [] } }
+    });
+    keyed.fire({ action: 'showPanel', query: '203.0.113.9', type: 'ip' });
+    await wait(80);
+    const pane2 = keyed.panel().querySelector('#pane-feeds');
+    truthy('no key notice once the feeds are keyed', !!pane2 && !/not checked/.test(pane2.textContent));
+  }
+
   // ── 14. Pivot graph ──────────────────────────────────────────────────────
   console.log('\n[pivot graph]');
   {

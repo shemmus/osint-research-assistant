@@ -127,43 +127,69 @@ async function cacheSet(key, val, ttl = DEFAULT_TTL) {
 }
 
 // ── Local threat index ─────────────────────────────────────────────────────
-// abuse.ch gates its API behind a key but leaves the bulk feeds open. Pulling
-// them once and matching locally means page-wide triage costs no requests at
-// all, which is the only way to check 40 indicators without hitting a limit.
+// Pulling the feeds once and matching locally means page-wide triage costs no
+// requests at all, which is the only way to check 40 indicators without
+// hitting a limit. Since 21 October 2026 abuse.ch answers its old ThreatFox
+// and URLhaus file exports with 410 Gone and wants a free Auth-Key for both.
+// The MalwareBazaar key already asked for in Settings is that same key, so
+// with it both feeds come back through their JSON APIs; without it they are
+// skipped and reported as needing a key. Feodo and OpenPhish stay open.
 const FEED_KEY = 'osint_feedindex';
 const FEED_TTL = 6 * 60 * 60 * 1000;
 
 const FEEDS = {
-  threatfox: 'https://threatfox.abuse.ch/export/json/recent/',
-  urlhaus:   'https://urlhaus.abuse.ch/downloads/hostfile/',
+  threatfox: 'https://threatfox-api.abuse.ch/api/v1/',
+  urlhaus:   'https://urlhaus-api.abuse.ch/v1/urls/recent/limit/1000/',
   feodo:     'https://feodotracker.abuse.ch/downloads/ipblocklist.json',
   openphish: 'https://openphish.com/feed.txt'
 };
+
+// abuse.ch sends no CORS headers, so its hosts need a host permission. They
+// are optional rather than required: a new required host would make Chrome
+// disable the extension on update until each user re-approved it. Settings
+// asks for them when an abuse.ch key is entered.
+const ABUSE_ORIGINS = [
+  'https://mb-api.abuse.ch/*',
+  'https://threatfox-api.abuse.ch/*',
+  'https://urlhaus-api.abuse.ch/*'
+];
+
+async function hasAbuseAccess() {
+  try { return await chrome.permissions.contains({ origins: ABUSE_ORIGINS }); }
+  catch (_) { return false; }
+}
 
 function hostOf(u) {
   try { return new URL(u).hostname.toLowerCase(); } catch (_) { return null; }
 }
 
 async function buildIndex() {
-  const idx = { v: 1, at: Date.now(), tf: {}, uh: {}, fd: {}, op: {}, counts: {} };
+  const idx = { v: 2, at: Date.now(), tf: {}, uh: {}, fd: {}, op: {}, counts: {}, needKey: [] };
+  let abuseKey = (await getKeys()).bazaar;
+  if (abuseKey && !(await hasAbuseAccess())) { abuseKey = null; idx.needPerm = true; }
+  if (!abuseKey) idx.needKey.push('threatfox', 'urlhaus');
 
   // ThreatFox — the only free source that names the malware family.
-  try {
-    const r = await fetchT(FEEDS.threatfox, {}, 'feed');
-    if (r.ok) {
+  if (abuseKey) try {
+    const r = await fetchT(FEEDS.threatfox, {
+      method: 'POST',
+      headers: { 'Auth-Key': abuseKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: 'get_iocs', days: 3 })
+    }, 'feed');
+    if (r.status === 401 || r.status === 403) idx.needKey.push('threatfox');
+    else if (r.ok) {
       const d = await r.json();
       let n = 0;
-      for (const key of Object.keys(d)) {
-        const e = Array.isArray(d[key]) ? d[key][0] : d[key];
-        if (!e?.ioc_value) continue;
-        let val = String(e.ioc_value).toLowerCase();
+      for (const e of (Array.isArray(d?.data) ? d.data : [])) {
+        if (!e?.ioc) continue;
+        let val = String(e.ioc).toLowerCase();
         if (e.ioc_type === 'ip:port') val = val.split(':')[0];
         else if (e.ioc_type === 'url') { const h = hostOf(val); if (!h) continue; val = h; }
         idx.tf[val] = [
           e.malware_printable || '',
           e.threat_type || '',
           e.confidence_level ?? '',
-          (e.first_seen_utc || '').split(' ')[0]
+          (e.first_seen || '').split(' ')[0]
         ].join('|');
         n++;
       }
@@ -172,16 +198,16 @@ async function buildIndex() {
   } catch (_) {}
 
   // URLhaus hosts currently serving malware.
-  try {
-    const r = await fetchT(FEEDS.urlhaus, {}, 'feed');
-    if (r.ok) {
-      const txt = await r.text();
+  if (abuseKey) try {
+    const r = await fetchT(FEEDS.urlhaus, { headers: { 'Auth-Key': abuseKey } }, 'feed');
+    if (r.status === 401 || r.status === 403) idx.needKey.push('urlhaus');
+    else if (r.ok) {
+      const d = await r.json();
       let n = 0;
-      for (const line of txt.split('\n')) {
-        const s = line.trim();
-        if (!s || s.startsWith('#')) continue;
-        const host = s.split(/\s+/).pop().toLowerCase();
-        if (host && host !== 'localhost') { idx.uh[host] = 1; n++; }
+      for (const e of (Array.isArray(d?.urls) ? d.urls : [])) {
+        if (e.url_status && e.url_status !== 'online') continue;
+        const host = String(e.host || hostOf(e.url) || '').toLowerCase();
+        if (host && host !== 'localhost' && !idx.uh[host]) { idx.uh[host] = 1; n++; }
       }
       idx.counts.urlhaus = n;
     }
@@ -233,11 +259,11 @@ let memoIndex = null;
 
 async function getIndex({ force = false } = {}) {
   if (!force) {
-    if (memoIndex && memoIndex.v === 1 && Date.now() - memoIndex.at < FEED_TTL) return memoIndex;
+    if (memoIndex && memoIndex.v === 2 && Date.now() - memoIndex.at < FEED_TTL) return memoIndex;
     try {
       const o = await chrome.storage.local.get(FEED_KEY);
       const idx = o[FEED_KEY];
-      if (idx && idx.v === 1) {
+      if (idx && idx.v === 2) {
         memoIndex = idx;
         if (Date.now() - idx.at >= FEED_TTL) refreshInBackground();   // stale but usable
         return idx;
@@ -545,7 +571,7 @@ async function triage(iocs) {
 
 async function feedStatus(refresh) {
   const idx = await getIndex({ force: !!refresh });
-  return { at: idx?.at || null, total: idx?.total || 0, counts: idx?.counts || {} };
+  return { at: idx?.at || null, total: idx?.total || 0, counts: idx?.counts || {}, needKey: idx?.needKey || [], needPerm: !!idx?.needPerm };
 }
 
 // Warm the index up so the first triage is instant.
@@ -1053,7 +1079,8 @@ async function feeds(query, type) {
     hits: hits || [],
     indexedAt: idx?.at || null,
     indexSize: idx?.total || 0,
-    counts: idx?.counts || {}
+    counts: idx?.counts || {},
+    needKey: idx?.needKey || []
   };
 }
 
@@ -1147,6 +1174,7 @@ async function bazaar(query, type) {
   const keys = await getKeys();
   if (!keys.bazaar) return { _na: true, _needsKey: 'abuse.ch' };
   if (!['md5', 'sha1', 'sha256'].includes(type)) return { _na: true };
+  if (!(await hasAbuseAccess())) return { error: 'abuse.ch access is not allowed yet. Press Test next to the abuse.ch key in Settings.' };
   const r = await fetchT('https://mb-api.abuse.ch/api/v1/', {
     method: 'POST',
     headers: { 'Auth-Key': keys.bazaar, 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -1192,6 +1220,7 @@ async function testKey(provider, key) {
         return { ok: true, detail: d.plan ? `plan ${d.plan}, ${d.query_credits ?? 0} query credits` : null };
       }
     } else if (provider === 'bazaar') {
+      if (!(await hasAbuseAccess())) return { ok: false, reason: 'perm' };
       r = await fetchT('https://mb-api.abuse.ch/api/v1/', {
         method: 'POST',
         headers: { 'Auth-Key': key, 'Content-Type': 'application/x-www-form-urlencoded' },

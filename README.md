@@ -45,7 +45,7 @@ All keyless. Probed on a schedule by CI; see `test/sources.js`.
 
 | Source | Answers |
 |---|---|
-| ThreatFox, URLhaus, Feodo, OpenPhish | Is it in a current threat feed? Which malware family? |
+| Feodo, OpenPhish; ThreatFox and URLhaus with a free abuse.ch key | Is it in a current threat feed? Which malware family? |
 | AlienVault OTX | Which campaign? Which MITRE ATT&CK techniques? |
 | Team Cymru MHR | Is this hash known malware? What is the AV detection rate? |
 | CIRCL hashlookup | Is this hash a known *legitimate* file? (NSRL) |
@@ -66,6 +66,17 @@ travels over HTTPS and is never written to an error or the source-health log.
 
 MalwareBazaar is the one hash source that covers SHA-256 and names the family.
 abuse.ch made its lookup API key-only; the key is free at auth.abuse.ch.
+
+Since 21 October 2026 abuse.ch also answers its old ThreatFox and URLhaus file
+exports with 410 Gone. The same free key brings both feeds back through their
+JSON APIs; without it they are skipped and the Feeds tab says so. Feodo and
+OpenPhish need no key.
+
+abuse.ch sends no CORS headers, so its API hosts need a host permission. They
+are listed under `optional_host_permissions` and requested when you press Test
+next to the abuse.ch key: adding a required host would make Chrome disable the
+extension for every existing user until they re-approved it. ipinfo.io allows
+cross-origin requests and needs no host permission at all.
 
 **ip-api.com** (proxy, VPN and hosting flags) only speaks plain HTTP, which
 would send the address under investigation across the network unencrypted. It

@@ -83,6 +83,10 @@ const UI = {
     types: 'Recognised: IPv4, IPv6, domain, URL, email, MD5, SHA-1, SHA-256, CVE.',
     feeds: 'Threat feeds',
     feedDesc: 'ThreatFox, URLhaus, Feodo and OpenPhish are downloaded every six hours and matched on this device.',
+    keyPerm: 'Chrome has not been allowed to reach abuse.ch. Press Test again and choose Allow.',
+    feedNeedPerm: 'ThreatFox and URLhaus are skipped until Chrome is allowed to reach abuse.ch: press Test next to the abuse.ch key.',
+    feedNeedKey: 'ThreatFox and URLhaus are skipped: abuse.ch has required a free Auth-Key for them since October 2026. Add it under abuse.ch below.',
+    feedKeyBad: 'abuse.ch rejected the key, so ThreatFox and URLhaus were skipped.',
     feedBtn: 'Refresh now', feedBusy: 'Refreshing…',
     feedStat: (n, when) => `${n} indicators, updated ${when}`,
     feedNone: 'Not downloaded yet.',
@@ -92,7 +96,7 @@ const UI = {
     keysDesc: 'Each key adds one source. Leave them empty and nothing else changes. Keys stay on this device and are not synced.',
     vtDesc: 'Antivirus verdicts for IPs, domains and file hashes. The free tier allows 4 requests a minute.',
     shodanDesc: 'Service banners and product versions, beyond what the free InternetDB returns. Shodan only accepts the key as part of the request address; it is sent over HTTPS.',
-    bazaarDesc: 'Malware family, file name and first sighting for MD5, SHA-1 and SHA-256 hashes. The key is free at auth.abuse.ch.',
+    bazaarDesc: 'Malware family, file name and first sighting for MD5, SHA-1 and SHA-256 hashes. The same key also unlocks the ThreatFox and URLhaus feeds. It is free at auth.abuse.ch.',
     test: 'Test', testing: 'Checking…',
     keyOk: 'Key accepted.', keyBad: 'Key rejected.', keyQuota: 'Key accepted, but the quota is used up for now.',
     keyEmpty: 'Enter a key first.', keyErr: (r) => `Could not check: ${r}.`,
@@ -125,6 +129,10 @@ const UI = {
     types: 'Tanınanlar: IPv4, IPv6, domain, URL, e-posta, MD5, SHA-1, SHA-256, CVE.',
     feeds: 'Tehdit feed\'leri',
     feedDesc: 'ThreatFox, URLhaus, Feodo ve OpenPhish altı saatte bir indirilir ve bu cihazda eşleştirilir.',
+    keyPerm: 'Chrome\'un abuse.ch\'ye erişmesine izin verilmedi. Tekrar Test\'e basıp İzin ver\'i seçin.',
+    feedNeedPerm: 'Chrome\'un abuse.ch\'ye erişmesine izin verilene kadar ThreatFox ve URLhaus atlanır: abuse.ch anahtarının yanındaki Test\'e basın.',
+    feedNeedKey: 'ThreatFox ve URLhaus atlandı: abuse.ch Ekim 2026\'dan beri bunlar için ücretsiz bir Auth-Key istiyor. Aşağıda abuse.ch satırına ekleyin.',
+    feedKeyBad: 'abuse.ch anahtarı reddetti, bu yüzden ThreatFox ve URLhaus atlandı.',
     feedBtn: 'Şimdi yenile', feedBusy: 'Yenileniyor…',
     feedStat: (n, when) => `${n} gösterge, güncelleme ${when}`,
     feedNone: 'Henüz indirilmedi.',
@@ -134,7 +142,7 @@ const UI = {
     keysDesc: 'Her anahtar bir kaynak ekler. Boş bırakırsanız başka hiçbir şey değişmez. Anahtarlar bu cihazda kalır, senkronize edilmez.',
     vtDesc: 'IP, domain ve dosya hash\'leri için antivirüs sonuçları. Ücretsiz katman dakikada 4 istek verir.',
     shodanDesc: 'Ücretsiz InternetDB\'nin ötesinde servis banner\'ları ve ürün sürümleri. Shodan anahtarı yalnızca istek adresinin içinde kabul ediyor; HTTPS üzerinden gönderilir.',
-    bazaarDesc: 'MD5, SHA-1 ve SHA-256 hash\'leri için zararlı ailesi, dosya adı ve ilk görülme. Anahtar auth.abuse.ch adresinde ücretsiz.',
+    bazaarDesc: 'MD5, SHA-1 ve SHA-256 hash\'leri için zararlı ailesi, dosya adı ve ilk görülme. Aynı anahtar ThreatFox ve URLhaus feed\'lerini de açar. auth.abuse.ch adresinde ücretsiz.',
     test: 'Test et', testing: 'Kontrol ediliyor…',
     keyOk: 'Anahtar kabul edildi.', keyBad: 'Anahtar reddedildi.', keyQuota: 'Anahtar geçerli ama kota şimdilik dolmuş.',
     keyEmpty: 'Önce bir anahtar girin.', keyErr: (r) => `Kontrol edilemedi: ${r}.`,
@@ -274,6 +282,8 @@ async function wireKeys() {
       try { await chrome.storage.local.set({ osint_keys: cur }); } catch (_) {}
       el.classList.toggle('set', !!v);
       flash((UI[settings.lang] || UI.en).saved);
+      // The abuse.ch key decides whether ThreatFox and URLhaus can be fetched.
+      if (id === 'bazaar') showFeedStatus(true);
     });
   }
 }
@@ -295,11 +305,29 @@ async function testKey(id) {
   } else {
     out.className = 'meta bad';
     out.textContent = r?.reason === 'rejected' ? u.keyBad
+                    : r?.reason === 'perm' ? u.keyPerm
                     : r?.reason === 'quota' ? u.keyQuota
                     : u.keyErr(humanError(r?.reason || 'error'));
   }
 }
-document.querySelectorAll('.ktest').forEach(b => b.addEventListener('click', () => testKey(b.dataset.k)));
+// abuse.ch hosts are optional permissions (see background.js). Chrome only
+// shows the prompt inside a click, so the request must come before any await.
+const ABUSE_ORIGINS = [
+  'https://mb-api.abuse.ch/*',
+  'https://threatfox-api.abuse.ch/*',
+  'https://urlhaus-api.abuse.ch/*'
+];
+document.querySelectorAll('.ktest').forEach(b => b.addEventListener('click', () => {
+  const id = b.dataset.k;
+  if (id !== 'bazaar') { testKey(id); return; }
+  chrome.permissions.request({ origins: ABUSE_ORIGINS })
+    .catch(() => false)
+    .then(async () => {
+      const r = await testKey(id);
+      showFeedStatus(true);
+      return r;
+    });
+}));
 
 // ── Source health ───────────────────────────────────────────────────────────
 async function paintHealth() {
@@ -350,6 +378,12 @@ async function showFeedStatus(refresh) {
   const when = new Date(s.at).toISOString().replace('T', ' ').slice(0, 16);
   const parts = Object.entries(s.counts || {}).map(([k, v]) => `${k} ${v}`).join(', ');
   $('feed-stat').textContent = u.feedStat(s.total, when) + (parts ? ` (${parts})` : '');
+  const nk = $('feed-key');
+  if (nk) {
+    const keyed = !!(await loadKeys()).bazaar;
+    nk.textContent = !s.needKey?.length ? '' : s.needPerm ? u.feedNeedPerm
+                   : keyed ? u.feedKeyBad : u.feedNeedKey;
+  }
 }
 
 // ── Wiring ──────────────────────────────────────────────────────────────────

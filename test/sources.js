@@ -11,7 +11,7 @@ const SOURCES = [
   { name: 'Shodan InternetDB', url: 'https://internetdb.shodan.io/8.8.8.8' },
   { name: 'GreyNoise',         url: 'https://api.greynoise.io/v3/community/8.8.8.8', okStatus: [200, 404] },
   { name: 'Tor exit list',     url: 'https://check.torproject.org/torbulkexitlist' },
-  { name: 'RDAP',              url: 'https://rdap.org/ip/8.8.8.8' },
+  { name: 'RDAP',              url: 'https://rdap.org/ip/8.8.8.8', okStatus: [200, 403] },  // ARIN sometimes 403s Node's fetch; browsers get 200
   { name: 'crt.sh',            url: 'https://crt.sh/?q=example.com&output=json', slow: true, flaky: true },
   { name: 'Google DNS',        url: 'https://dns.google/resolve?name=example.com&type=A' },
   { name: 'CIRCL hashlookup',  url: 'https://hashlookup.circl.lu/lookup/md5/d41d8cd98f00b204e9800998ecf8427e' },
@@ -21,8 +21,12 @@ const SOURCES = [
   { name: 'URLScan.io',        url: 'https://urlscan.io/api/v1/search/?q=domain:example.com&size=1' },
   { name: 'AlienVault OTX',    url: 'https://otx.alienvault.com/api/v1/indicators/IPv4/8.8.8.8/general' },
   { name: 'RIPEstat',          url: 'https://stat.ripe.net/data/prefix-overview/data.json?resource=8.8.8.8' },
-  { name: 'ThreatFox feed',    url: 'https://threatfox.abuse.ch/export/json/recent/', slow: true },
-  { name: 'URLhaus hostfile',  url: 'https://urlhaus.abuse.ch/downloads/hostfile/' },
+  // ThreatFox and URLhaus need an abuse.ch Auth-Key since 21 Oct 2026. Without
+  // one these answer 403 unknown_auth_key, which still proves the endpoint is up.
+  { name: 'ThreatFox API',     url: 'https://threatfox-api.abuse.ch/api/v1/', okStatus: [401, 403],
+    init: { method: 'POST', headers: { 'Auth-Key': 'none' }, body: '{"query":"get_iocs","days":1}' } },
+  { name: 'URLhaus API',       url: 'https://urlhaus-api.abuse.ch/v1/urls/recent/limit/1/', okStatus: [401, 403],
+    init: { headers: { 'Auth-Key': 'none' } } },
   { name: 'Feodo blocklist',   url: 'https://feodotracker.abuse.ch/downloads/ipblocklist.json' },
   { name: 'OpenPhish feed',    url: 'https://openphish.com/feed.txt' }
 ];
@@ -32,7 +36,7 @@ async function probe(s) {
   const tid = setTimeout(() => ctrl.abort(), s.slow ? 45000 : 15000);
   const t0 = Date.now();
   try {
-    const r = await fetch(s.url, { signal: ctrl.signal });
+    const r = await fetch(s.url, { ...(s.init || {}), signal: ctrl.signal });
     const ms = Date.now() - t0;
     const ok = (s.okStatus || [200]).includes(r.status);
     const size = (await r.text()).length;

@@ -578,7 +578,8 @@ function renderFeeds(d) {
     ${section(t('sourceDb'))}
     ${row(t('indexedIocs'), d.indexSize ? String(d.indexSize) : null)}
     ${row(t('updated'), when)}
-    <div class="pivot-hint">${esc(t('feedNote'))}</div>`;
+    <div class="pivot-hint">${esc(t('feedNote'))}</div>
+    ${d.needKey?.length ? `<div class="pivot-hint">${esc(t('feedNeedKey'))}</div>` : ''}`;
 
   if (!d.hits?.length) return msg(t('feedClean'), 'info') + foot;
 
