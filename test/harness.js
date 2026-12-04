@@ -435,6 +435,27 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     truthy('no key notice once the feeds are keyed', !!pane2 && !/not checked/.test(pane2.textContent));
   }
 
+  console.log('\n[otx bulk pulses]');
+  {
+    const env = makeEnv('<body><p>x</p></body>', {
+      replies: { otx: { verdict: 'clean', whitelisted: true, pulseCount: 50, solidCount: 0, bulkCount: 50,
+                        pulses: [], families: [], attack: [], validation: ['Whitelisted domain'] } }
+    });
+    env.fire({ action: 'showPanel', query: 'world-nuclear.org', type: 'domain' });
+    await wait(80);
+    const pane = env.panel().querySelector('#pane-otx');
+    truthy('whitelisted domain shown as known-good, not malicious',
+      !!pane && /known-good/.test(pane.textContent) && !/Malicious/.test(pane.textContent));
+    truthy('overall is not malicious', !env.panel().querySelector('#overall').className.includes('malicious'));
+
+    const b = makeEnv('<body><p>x</p></body>', {
+      replies: { otx: { verdict: 'unknown', pulseCount: 50, solidCount: 0, bulkCount: 50, pulses: [], families: [], attack: [] } }
+    });
+    b.fire({ action: 'showPanel', query: 'example.org', type: 'domain' });
+    await wait(80);
+    truthy('bulk-only pulses explained', /bulk list/.test(b.panel().querySelector('#pane-otx').textContent));
+  }
+
   // ── 14. Pivot graph ──────────────────────────────────────────────────────
   console.log('\n[pivot graph]');
   {

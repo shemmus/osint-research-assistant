@@ -20,8 +20,8 @@ const sandbox = {
   setTimeout, clearTimeout, AbortController, console
 };
 vm.createContext(sandbox);
-vm.runInContext(src + '\n;globalThis.__T = { refang, detectIOCType, analyze };', sandbox);
-const { refang, detectIOCType, analyze } = sandbox.__T;
+vm.runInContext(src + '\n;globalThis.__T = { refang, detectIOCType, analyze, otx };', sandbox);
+const { refang, detectIOCType, analyze, otx } = sandbox.__T;
 
 let pass = 0, fail = 0;
 function eq(label, got, want) {
@@ -94,5 +94,43 @@ eq('parenthesised',    m('host (192.168.1.100) down').join(),     '192.168.1.100
 eq('v-prefix skipped', m('release v1.2.3.4 shipped').join(),      '');
 eq('comma list',       m('1.1.1.1, 8.8.4.4').join(),              '1.1.1.1,8.8.4.4');
 
-console.log(`\n${pass} passed, ${fail} failed\n`);
-process.exit(fail ? 1 : 0);
+(async () => {
+  console.log('\n=== OTX verdict (bulk pulses, whitelist) ===');
+  const pulse = (user, size, extra = {}) => ({
+    name: `p-${user}-${size}`, created: '2026-01-01T00:00:00', indicator_count: size,
+    author: { username: user }, malware_families: [{ display_name: 'TinyNote' }],
+    attack_ids: [{ id: 'T1027' }], tags: [], ...extra
+  });
+  const run = async (body) => {
+    sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => body });
+    return otx('example.org', 'domain');
+  };
+
+  // Shape of world-nuclear.org on 2026-12-04: OTX whitelists it via Majestic,
+  // and all 50 pulses are bulk dumps by three accounts.
+  const bulkOnly = Array.from({ length: 50 }, (_, i) => pulse(['Q.Vashti', 'OctoSeek', 'scoreblue'][i % 3], 5000 + i));
+  let r = await run({ validation: [{ source: 'majestic', name: 'Whitelisted domain', message: 'Whitelisted domain example.org' }],
+                      pulse_info: { count: 50, pulses: bulkOnly } });
+  eq('majestic whitelist is recognised', r.whitelisted, true);
+  eq('whitelisted + bulk-only is clean', r.verdict, 'clean');
+  eq('bulk families are not reported', r.families.length, 0);
+
+  r = await run({ validation: [], pulse_info: { count: 50, pulses: bulkOnly } });
+  eq('bulk-only, not whitelisted, is unknown', r.verdict, 'unknown');
+  eq('bulk count reported', r.bulkCount, 50);
+
+  r = await run({ validation: [], pulse_info: { count: 3, pulses: [pulse('a', 40), pulse('a', 60), pulse('x', 9000)] } });
+  eq('one real author is suspicious', r.verdict, 'suspicious');
+  eq('solid count excludes bulk', r.solidCount, 2);
+
+  r = await run({ validation: [], pulse_info: { count: 2, pulses: [pulse('a', 40), pulse('b', 120)] } });
+  eq('two real authors is malicious', r.verdict, 'malicious');
+  eq('families come from real pulses', r.families[0], 'TinyNote');
+
+  r = await run({ validation: [{ source: 'majestic', name: 'Whitelisted domain' }],
+                  pulse_info: { count: 1, pulses: [pulse('AlienVault', 20000)] } });
+  eq('AlienVault pulse overrides whitelist', r.verdict, 'suspicious');
+
+  console.log(`\n${pass} passed, ${fail} failed\n`);
+  process.exit(fail ? 1 : 0);
+})();

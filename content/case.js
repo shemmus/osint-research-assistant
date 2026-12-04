@@ -34,7 +34,7 @@ function caseEntry(value, type, results) {
       if (!malware && h.malware) malware = h.malware;
     });
   }
-  if (ox?.pulseCount) {
+  if (ox?.solidCount ?? (ox?.verdict === 'malicious' || ox?.verdict === 'suspicious')) {
     sources.push('AlienVault OTX');
     if (!campaign && ox.pulses?.[0]) campaign = ox.pulses[0].name;
     if (!malware && ox.families?.length) malware = ox.families[0];

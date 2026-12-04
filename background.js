@@ -1262,31 +1262,52 @@ async function otx(query, type) {
   if (!r.ok) return { error: `HTTP ${r.status}` };
   const d = await r.json();
 
-  const pulses = (d.pulse_info?.pulses || []).slice(0, 6).map(p => ({
+  // A raw pulse count is a poor signal. A few OTX accounts publish "pulses"
+  // that are dumps of tens of thousands of domains (search results, crawls,
+  // whole hosting ranges); every popular site ends up in dozens of them, with
+  // their malware family and ATT&CK tags attached. A real campaign report
+  // lists tens to hundreds of indicators. So only small pulses, and pulses by
+  // AlienVault's own research account, count towards the verdict.
+  const BULK = 500;
+  const all = d.pulse_info?.pulses || [];
+  const byAV = p => (p.author?.username || p.author_name) === 'AlienVault';
+  const solid = all.filter(p => byAV(p) || (p.indicator_count ?? 0) <= BULK);
+  const authors = new Set(solid.map(p => p.author?.username || p.author_name || p.id));
+  const shown = [...solid, ...all.filter(p => !solid.includes(p))].slice(0, 6);
+
+  const pulses = shown.map(p => ({
     name: p.name,
     created: (p.created || '').split('T')[0],
     adversary: p.adversary || null,
     families: (p.malware_families || []).map(m => m.display_name || m).filter(Boolean),
     attack: (p.attack_ids || []).map(a => a.id || a).filter(Boolean).slice(0, 6),
-    tags: (p.tags || []).slice(0, 6)
+    tags: (p.tags || []).slice(0, 6),
+    bulk: !solid.includes(p),
+    size: p.indicator_count ?? null
   }));
+  const solidPulses = pulses.filter(p => !p.bulk);
 
-  // OTX marks well-known infrastructure explicitly; trust that over a bare
-  // pulse count, since popular addresses turn up in reports as references.
-  const val = (d.validation || []).map(v => String(v.source || '').toLowerCase());
-  const whitelisted = val.some(v => v.includes('whitelist') || v.includes('false_positive'));
+  // OTX marks well-known infrastructure explicitly, e.g. { source: 'majestic',
+  // name: 'Whitelisted domain' }: the word is in the name, not the source.
+  const validation = d.validation || [];
+  const whitelisted = validation.some(v =>
+    /whitelist|false.?positive|allowlist/i.test(`${v.source} ${v.name} ${v.message}`));
   const n = d.pulse_info?.count || 0;
 
   return {
-    verdict: whitelisted ? 'clean' : n >= 3 ? 'malicious' : n >= 1 ? 'suspicious' : 'unknown',
+    verdict: whitelisted && !solid.some(byAV) ? 'clean'
+           : authors.size >= 2 ? 'malicious'
+           : authors.size === 1 ? 'suspicious' : 'unknown',
     pulseCount: n,
+    solidCount: solid.length,
+    bulkCount: all.length - solid.length,
     pulses,
     whitelisted,
-    validation: (d.validation || []).map(v => v.source).filter(Boolean),
+    validation: validation.map(v => v.name || v.source).filter(Boolean),
+    families: [...new Set(solidPulses.flatMap(p => p.families))].slice(0, 6),
+    attack: [...new Set(solidPulses.flatMap(p => p.attack))].slice(0, 8),
     asn: d.asn || null,
     country: d.country_name || null,
-    families: [...new Set(pulses.flatMap(p => p.families))].slice(0, 6),
-    attack: [...new Set(pulses.flatMap(p => p.attack))].slice(0, 8),
     link: `https://otx.alienvault.com/indicator/${seg === 'file' ? 'file' : seg.toLowerCase()}/${encodeURIComponent(query)}`
   };
 }

@@ -602,18 +602,22 @@ function renderFeeds(d) {
 function renderOTX(d) {
   if (d._na) return msg(t('naService'));
   if (d.error) return msg(d.error, 'error');
-  if (d.whitelisted && !d.pulseCount) {
+  const link = d.link ? extLink(d.link, 'AlienVault OTX') : '';
+  const solid = d.solidCount ?? d.pulseCount;
+  if (d.verdict === 'clean') {
     return verdict('clean', t('verdict').clean) + msg(t('otxClean'), 'info') +
-           (d.validation?.length ? section(t('sourceDb')) + tagList(d.validation) : '');
+           (d.validation?.length ? section(t('sourceDb')) + tagList(d.validation) : '') +
+           (d.pulseCount ? `<div class="pivot-hint">${esc(t('otxWhitelistNote', d.pulseCount))}</div>` : '') + link;
   }
   if (!d.pulseCount) return msg(t('otxNone'), 'neutral');
+  if (!solid) return verdict('unknown', t('verdict').unknown) + msg(t('otxBulkOnly', d.pulseCount), 'info') + link;
   const vl = t('verdict')[d.verdict] || d.verdict;
   return `
-    ${verdict(d.verdict, vl, `${d.pulseCount} ${t('pulses').toLowerCase()}`)}
+    ${verdict(d.verdict, vl, `${solid} ${t('pulses').toLowerCase()}`)}
     ${d.families?.length ? section(t('malwareFamily')) + tagList(d.families) : ''}
     ${d.attack?.length ? section(t('attack')) + tagList(d.attack, 'mono') : ''}
     ${section(t('pulses'))}
-    ${d.pulses.map(p => `
+    ${d.pulses.filter(p => !p.bulk).map(p => `
       <div class="cve-card">
         <div class="cve-head">
           <span class="cve-id prose">${esc(p.name)}</span>
@@ -622,7 +626,8 @@ function renderOTX(d) {
         ${p.adversary ? `<div class="row"><span class="row-key">${esc(t('adversary'))}</span><span class="row-val">${esc(p.adversary)}</span></div>` : ''}
         ${p.tags?.length ? `<div class="cve-summary">${esc(p.tags.join(' · '))}</div>` : ''}
       </div>`).join('')}
-    ${d.link ? extLink(d.link, 'AlienVault OTX') : ''}
+    ${d.bulkCount ? `<div class="pivot-hint">${esc(t('otxBulkIgnored', d.bulkCount))}</div>` : ''}
+    ${link}
   `;
 }
 

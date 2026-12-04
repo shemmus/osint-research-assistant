@@ -133,6 +133,9 @@ const L = {
     pulses: 'Reports', campaign: 'Campaign', adversary: 'Adversary',
     attack: 'MITRE ATT&CK', otxClean: 'Flagged as known-good infrastructure by OTX.',
     otxNone: 'No community reports mention this indicator.',
+    otxBulkOnly: n => `${n} community pulses list it, but each is a bulk list of thousands of indicators, which says nothing about this one.`,
+    otxBulkIgnored: n => `${n} more are bulk lists of thousands of indicators and were not counted.`,
+    otxWhitelistNote: n => `${n} community pulses also list it, which is common for popular sites.`,
     // ripe
     routing: 'Routing', announcedBy: 'Announced by', prefix: 'Prefix',
     asnPrefixes: 'Prefixes in this AS', asnPeers: 'Peer networks',
@@ -289,6 +292,9 @@ const L = {
     pulses: 'Rapor', campaign: 'Kampanya', adversary: 'Aktör',
     attack: 'MITRE ATT&CK', otxClean: 'OTX bunu bilinen güvenli altyapı olarak işaretlemiş.',
     otxNone: 'Bu göstergeden bahseden topluluk raporu yok.',
+    otxBulkOnly: n => `${n} topluluk raporunda geçiyor, ama her biri binlerce gösterge içeren toplu bir liste; bu gösterge hakkında bir şey söylemez.`,
+    otxBulkIgnored: n => `${n} rapor daha binlerce gösterge içeren toplu liste olduğu için sayılmadı.`,
+    otxWhitelistNote: n => `Ayrıca ${n} topluluk raporunda geçiyor; popüler sitelerde bu olağan.`,
     // ripe
     routing: 'Yönlendirme', announcedBy: 'Duyuran', prefix: 'Prefix',
     asnPrefixes: 'Bu AS\'nin prefix sayısı', asnPeers: 'Komşu ağ sayısı',
