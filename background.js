@@ -19,7 +19,44 @@ chrome.runtime.onInstalled.addListener(details => {
   if (details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('options.html?welcome=1') });
   }
+  if (details.reason === 'update') migrateSettings();
 });
+
+// 2.6: ip-api only speaks plain HTTP, so the address being investigated
+// crossed the network unencrypted. It is now off by default and IP location
+// comes from ipinfo.io over HTTPS. Existing installs had it on by default,
+// not by choice, so it is switched off once; a user can turn it back on.
+async function migrateSettings() {
+  try {
+    const o = await chrome.storage.sync.get('osint_settings');
+    const st = o.osint_settings || {};
+    if (st.migrated26) return;
+    st.disabled = { ...(st.disabled || {}), ipapi: true };
+    st.migrated26 = true;
+    await chrome.storage.sync.set({ osint_settings: st });
+  } catch (_) {}
+}
+
+// ── Toolbar feedback ───────────────────────────────────────────────────────
+// A shortcut or menu item that does nothing looks broken. When there is
+// nothing to act on, say why on the toolbar icon for a few seconds.
+const NOTICE = {
+  restricted: 'Chrome does not let extensions run on this page (browser pages, the Web Store, the PDF viewer). Open a normal web page and try again.',
+  noSelection: 'Select an IP, domain, URL, email, hash or CVE on the page first.'
+};
+
+async function notice(tabId, kind) {
+  if (!tabId) return;
+  try {
+    await chrome.action.setBadgeBackgroundColor({ tabId, color: '#8a5a12' });
+    await chrome.action.setBadgeText({ tabId, text: kind === 'restricted' ? '!' : '?' });
+    await chrome.action.setTitle({ tabId, title: NOTICE[kind] });
+    setTimeout(() => {
+      chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
+      chrome.action.setTitle({ tabId, title: 'OSINT Research Assistant' }).catch(() => {});
+    }, 6000);
+  } catch (_) {}
+}
 
 // ── Per-service timeouts ───────────────────────────────────────────────────
 // crt.sh regularly takes 20s+; a blanket 8s limit made it fail every time.
@@ -35,6 +72,8 @@ const TIMEOUT = {
   rdap:    12000,
   tor:     12000,
   cve:      8000,
+  geo:      8000,
+  bazaar:  12000,
   mhr:      8000,
   _default: 8000
 };
@@ -262,10 +301,37 @@ function analyze(raw) {
 }
 
 // ── Entry points ───────────────────────────────────────────────────────────
-// executeScript resolves only after the injected script has run, so the
-// message listener is already registered — no timing guesswork needed.
+// The content side is split across files that share one global scope in the
+// page's isolated world, so they must be injected exactly once per page: a
+// second injection would redeclare their top-level consts and fail to parse.
+// Order matters only in that panel.js, which registers the message listener
+// and sets the loaded flag, comes last.
+const CONTENT_FILES = [
+  'content/core.js', 'content/i18n.js', 'content/styles.js', 'content/render.js',
+  'content/scan.js', 'content/paste.js', 'content/case.js', 'content/graph.js',
+  'content/panel.js'
+];
+
+async function isLoaded(tabId) {
+  const [r] = await chrome.scripting.executeScript({
+    target: { tabId }, func: () => !!window.__osintLoaded
+  });
+  return !!r?.result;
+}
+
+// executeScript resolves only after the injected scripts have run, so the
+// message listener is already registered: no timing guesswork needed.
 async function send(tabId, message) {
-  await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+  if (!(await isLoaded(tabId))) {
+    try {
+      await chrome.scripting.executeScript({ target: { tabId }, files: CONTENT_FILES });
+    } catch (e) {
+      // Two triggers in quick succession can both see "not loaded"; the
+      // loser's injection fails on the redeclared consts. That is fine as
+      // long as the winner got there.
+      if (!(await isLoaded(tabId))) throw e;
+    }
+  }
   await chrome.tabs.sendMessage(tabId, message);
 }
 
@@ -283,7 +349,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       await send(tab.id, { action: 'toggleScan' });
     }
   } catch (_) {
-    // Restricted page (chrome://, Web Store, PDF viewer) — nothing to inject into.
+    // Restricted page (chrome://, Web Store, PDF viewer): nothing to inject into.
+    notice(tab.id, 'restricted');
   }
 });
 
@@ -298,10 +365,13 @@ chrome.commands.onCommand.addListener(async (cmd, tab) => {
       });
       const sel = (r?.result || '').trim();
       if (sel) await openPanel(tab.id, sel);
+      else notice(tab.id, 'noSelection');
     } else if (cmd === 'scan-page') {
       await send(tab.id, { action: 'toggleScan' });
     }
-  } catch (_) {}
+  } catch (_) {
+    notice(tab.id, 'restricted');
+  }
 });
 
 // ── Message Router ─────────────────────────────────────────────────────────
@@ -346,6 +416,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
     chrome.storage.local.remove(HEALTH_KEY).then(() => respond({ ok: true })).catch(() => respond({ ok: true }));
     return true;
   }
+  if (msg.action === 'testKey') {
+    testKey(msg.provider, msg.key).then(respond).catch(e => respond({ ok: false, reason: e.message }));
+    return true;
+  }
   if (msg.action === 'expand') {
     expandNode(msg.value, msg.type).then(respond).catch(e => respond({ error: e.message }));
     return true;
@@ -375,7 +449,7 @@ async function expandNode(value, type) {
   if (type === 'ip' || type === 'ipv6') {
     const [rp, ia, db] = await Promise.all([
       ripe(value, type).catch(() => null),
-      ipapi(value, type).catch(() => null),
+      ipinfo(value, type).catch(() => null),
       internetdb(value, type).catch(() => null)
     ]);
     if (rp?.asns?.length) {
@@ -564,6 +638,8 @@ async function dispatch({ service, query, type }) {
   try {
     switch (service) {
       case 'ipapi':      return await ipapi(query, type);
+      case 'geo':        return await ipinfo(query, type);
+      case 'bazaar':     return await bazaar(query, type);
       case 'internetdb': return await internetdb(query, type);
       case 'greynoise':  return await greynoise(query, type);
       case 'tor':        return await tor(query, type);
@@ -605,6 +681,30 @@ async function ipapi(query, type) {
     hostname: d.reverse,
     isProxy: d.proxy, isHosting: d.hosting, isMobile: d.mobile,
     lat: d.lat, lon: d.lon, timezone: d.timezone, flags
+  };
+}
+
+// ── ipinfo.io  (HTTPS, no key; 1,000 requests a day per address) ──────────
+// The default location source. It has no proxy/hosting flags; ip-api does,
+// but only over plain HTTP, so that one is opt-in.
+async function ipinfo(query, type) {
+  if (type !== 'ip' && type !== 'ipv6') return { _na: true };
+  const r = await fetchT(`https://ipinfo.io/${encodeURIComponent(query)}/json`, {}, 'geo');
+  if (r.status === 429) return { error: 'HTTP 429' };
+  if (!r.ok) return { error: `HTTP ${r.status}` };
+  const d = await r.json();
+  if (d.bogon) return { verdict: 'unknown', bogon: true };
+  const [asn, ...orgParts] = String(d.org || '').split(' ');
+  const [lat, lon] = String(d.loc || '').split(',');
+  return {
+    verdict: 'unknown',   // location alone says nothing about intent
+    country: d.country || null, region: d.region || null, city: d.city || null,
+    as: /^AS\d+$/.test(asn) ? asn : null,
+    org: /^AS\d+$/.test(asn) ? orgParts.join(' ') : (d.org || null),
+    hostname: d.hostname || null,
+    timezone: d.timezone || null,
+    lat: lat || null, lon: lon || null,
+    link: `https://ipinfo.io/${encodeURIComponent(query)}`
   };
 }
 
@@ -995,6 +1095,9 @@ async function shodan(query, type) {
   if (type !== 'ip' && type !== 'ipv6') return { _na: true };
 
   const r = await fetchT(
+    // Shodan's REST API takes the key only as a query parameter; there is no
+    // header form. It travels over HTTPS and never appears in an error or in
+    // the source-health record, which store only status codes.
     `https://api.shodan.io/shodan/host/${encodeURIComponent(query)}?key=${encodeURIComponent(keys.shodan)}`,
     {}, 'shodan');
   if (r.status === 401) return { error: 'Shodan rejected the key.' };
@@ -1018,6 +1121,80 @@ async function shodan(query, type) {
     lastUpdate: (d.last_update || '').split('T')[0],
     link: `https://www.shodan.io/host/${encodeURIComponent(query)}`
   };
+}
+
+// ── MalwareBazaar  (free abuse.ch Auth-Key) ───────────────────────────────
+// Per-hash lookup, so it covers SHA-256 (which Team Cymru does not) and names
+// the malware family. abuse.ch made its APIs key-only; the key is free.
+async function bazaar(query, type) {
+  const keys = await getKeys();
+  if (!keys.bazaar) return { _na: true, _needsKey: 'abuse.ch' };
+  if (!['md5', 'sha1', 'sha256'].includes(type)) return { _na: true };
+  const r = await fetchT('https://mb-api.abuse.ch/api/v1/', {
+    method: 'POST',
+    headers: { 'Auth-Key': keys.bazaar, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `query=get_info&hash=${encodeURIComponent(query)}`
+  }, 'bazaar');
+  if (r.status === 401 || r.status === 403) return { error: 'abuse.ch rejected the key.' };
+  if (!r.ok) return { error: `HTTP ${r.status}` };
+  const d = await r.json();
+  const st = d.query_status;
+  if (st === 'hash_not_found' || st === 'no_results') return { verdict: 'unknown', notFound: true };
+  if (st && st !== 'ok') return { error: `MalwareBazaar: ${st}` };
+  const x = (d.data || [])[0] || {};
+  const day = v => (v ? String(v).split(' ')[0] : null);
+  return {
+    verdict: 'malicious',
+    signature: x.signature || null,
+    fileName: x.file_name || null,
+    fileType: x.file_type || null,
+    fileSize: x.file_size ?? null,
+    firstSeen: day(x.first_seen), lastSeen: day(x.last_seen),
+    tags: (x.tags || []).slice(0, 10),
+    delivery: x.delivery_method || null,
+    clamav: (x.intelligence?.clamav || []).slice(0, 6),
+    sha256: x.sha256_hash || null,
+    link: x.sha256_hash ? `https://bazaar.abuse.ch/sample/${x.sha256_hash}/` : 'https://bazaar.abuse.ch/'
+  };
+}
+
+// ── Key check (Settings → Test) ───────────────────────────────────────────
+// Answers "is this key accepted" before the user finds out mid-investigation.
+// VirusTotal spends one request of the quota; the others are free calls.
+async function testKey(provider, key) {
+  key = String(key || '').trim();
+  if (!key) return { ok: false, reason: 'empty' };
+  let r;
+  try {
+    if (provider === 'vt') {
+      r = await fetchT('https://www.virustotal.com/api/v3/ip_addresses/8.8.8.8', { headers: { 'x-apikey': key } }, 'vt');
+    } else if (provider === 'shodan') {
+      r = await fetchT(`https://api.shodan.io/api-info?key=${encodeURIComponent(key)}`, {}, 'shodan');
+      if (r.ok) {
+        const d = await r.json();
+        return { ok: true, detail: d.plan ? `plan ${d.plan}, ${d.query_credits ?? 0} query credits` : null };
+      }
+    } else if (provider === 'bazaar') {
+      r = await fetchT('https://mb-api.abuse.ch/api/v1/', {
+        method: 'POST',
+        headers: { 'Auth-Key': key, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'query=get_info&hash=44d88612fea8a8f36de82e1278abb02f'
+      }, 'bazaar');
+      if (r.ok) {
+        const d = await r.json().catch(() => ({}));
+        const bad = /auth|key/i.test(String(d.query_status || ''));
+        return bad ? { ok: false, reason: 'rejected' } : { ok: true };
+      }
+    } else {
+      return { ok: false, reason: 'unknown provider' };
+    }
+  } catch (e) {
+    return { ok: false, reason: e.message };
+  }
+  if (r.ok) return { ok: true };
+  if (r.status === 401 || r.status === 403) return { ok: false, reason: 'rejected' };
+  if (r.status === 429) return { ok: false, reason: 'quota' };
+  return { ok: false, reason: `HTTP ${r.status}` };
 }
 
 // ── AlienVault OTX  (free, no key) ────────────────────────────────────────

@@ -3,7 +3,7 @@
   "name": "OSINT Research Assistant",
   "short_name": "OSINT Assistant",
   "version": "2.6.0",
-  "description": "Page triage, pivot graph and STIX export. 15 free threat intel sources, optional keys. Nothing leaves your device.",
+  "description": "Page triage, pivot graph and STIX export. 16 free threat intel sources, optional keys. Nothing leaves your device.",
   "permissions": [
     "contextMenus",
     "activeTab",
@@ -11,6 +11,7 @@
     "storage"
   ],
   "host_permissions": [
+    "https://ipinfo.io/*",
     "http://ip-api.com/*",
     "https://internetdb.shodan.io/*",
     "https://api.greynoise.io/*",
@@ -29,7 +30,8 @@
     "https://otx.alienvault.com/*",
     "https://stat.ripe.net/*",
     "https://www.virustotal.com/*",
-    "https://api.shodan.io/*"
+    "https://api.shodan.io/*",
+    "https://mb-api.abuse.ch/*"
   ],
   "background": {
     "service_worker": "background.js"

@@ -71,6 +71,9 @@
       border-radius: 4px; padding: 5px 8px;
     }
     .keyin { font-family: var(--mono); font-size: 12.5px; width: 200px; }
+    .keybox { display: flex; gap: 12px; align-items: baseline; flex-shrink: 0; }
+    .meta.good { color: var(--text2); }
+    .meta.bad { color: var(--mal); }
     .keyin::placeholder { font-family: var(--font); color: var(--text3); }
     select:focus-visible, .keyin:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -145,15 +148,34 @@
       <div class="opt-main">
         <div>VirusTotal</div>
         <div class="opt-desc" id="d-vt"></div>
+        <div class="meta" id="kt-vt" role="status"></div>
       </div>
-      <input class="keyin" id="key-vt" type="password" placeholder="API key" autocomplete="off" spellcheck="false">
+      <div class="keybox">
+        <input class="keyin" id="key-vt" type="password" placeholder="API key" autocomplete="off" spellcheck="false">
+        <button class="link ktest" type="button" data-k="vt">Test</button>
+      </div>
     </div>
     <div class="opt">
       <div class="opt-main">
         <div>Shodan</div>
         <div class="opt-desc" id="d-shodan"></div>
+        <div class="meta" id="kt-shodan" role="status"></div>
       </div>
-      <input class="keyin" id="key-shodan" type="password" placeholder="API key" autocomplete="off" spellcheck="false">
+      <div class="keybox">
+        <input class="keyin" id="key-shodan" type="password" placeholder="API key" autocomplete="off" spellcheck="false">
+        <button class="link ktest" type="button" data-k="shodan">Test</button>
+      </div>
+    </div>
+    <div class="opt">
+      <div class="opt-main">
+        <div>abuse.ch (MalwareBazaar)</div>
+        <div class="opt-desc" id="d-bazaar"></div>
+        <div class="meta" id="kt-bazaar" role="status"></div>
+      </div>
+      <div class="keybox">
+        <input class="keyin" id="key-bazaar" type="password" placeholder="API key" autocomplete="off" spellcheck="false">
+        <button class="link ktest" type="button" data-k="bazaar">Test</button>
+      </div>
     </div>
 
     <h2 id="l-services">Sources</h2>

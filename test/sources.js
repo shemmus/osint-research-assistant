@@ -6,7 +6,8 @@
 // than asserts — a dead source is news, not a broken build.
 
 const SOURCES = [
-  { name: 'ip-api',            url: 'http://ip-api.com/json/8.8.8.8?fields=status,country' },
+  { name: 'ipinfo.io',         url: 'https://ipinfo.io/8.8.8.8/json' },
+  { name: 'ip-api (opt-in)',   url: 'http://ip-api.com/json/8.8.8.8?fields=status,country' },
   { name: 'Shodan InternetDB', url: 'https://internetdb.shodan.io/8.8.8.8' },
   { name: 'GreyNoise',         url: 'https://api.greynoise.io/v3/community/8.8.8.8', okStatus: [200, 404] },
   { name: 'Tor exit list',     url: 'https://check.torproject.org/torbulkexitlist' },

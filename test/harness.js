@@ -3,6 +3,12 @@ const { JSDOM } = require('jsdom');
 
 const EXT = require('path').join(__dirname, '..') + require('path').sep;
 
+// Read the injection order from background.js so the test loads exactly what ships.
+const CONTENT_FILES = JSON.parse(
+  fs.readFileSync(require('path').join(__dirname, '..', 'background.js'), 'utf8')
+    .match(/const CONTENT_FILES = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"')
+);
+
 let pass = 0, fail = 0;
 const ok  = (l) => { pass++; console.log(`  ok    ${l}`); };
 const bad = (l, d) => { fail++; console.log(`  FAIL  ${l}${d ? `\n          ${d}` : ''}`); };
@@ -25,7 +31,12 @@ function makeEnv(pageHtml, opts = {}) {
   const sent = [];
 
   const area = (store) => ({
-    get: async (k) => (k == null ? { ...store } : (store[k] !== undefined ? { [k]: store[k] } : {})),
+    get: async (k) => {
+      if (k == null) return { ...store };
+      const out = {};
+      for (const key of (Array.isArray(k) ? k : [k])) if (store[key] !== undefined) out[key] = store[key];
+      return out;
+    },
     set: async (o) => {
       const changes = {};
       for (const [k, v] of Object.entries(o)) { changes[k] = { oldValue: store[k], newValue: v }; store[k] = v; }
@@ -68,7 +79,9 @@ function makeEnv(pageHtml, opts = {}) {
   };
 
   window.chrome = chrome;
-  const src = fs.readFileSync(require('path').join(__dirname,'..','content.js'), 'utf8');
+  // The extension injects these into one shared global scope. Indirect eval
+  // scopes top-level const/let per call, so concatenate and eval once.
+  const src = CONTENT_FILES.map(f => fs.readFileSync(require('path').join(__dirname, '..', f), 'utf8')).join('\n');
   window.eval(src);
 
   return {
@@ -187,8 +200,8 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
   {
     const env = makeEnv('<body><p>x</p></body>', {
       replies: {
-        ipapi: { verdict: 'suspicious', country: 'Germany', city: 'Munich', isp: 'Hetzner',
-                 as: 'AS24940', hostname: 'exit.tor-network.net', flags: ['Proxy / VPN'] },
+        geo: { verdict: 'unknown', country: 'DE', city: 'Munich', org: 'Hetzner Online GmbH',
+               as: 'AS24940', hostname: 'exit.tor-network.net' },
         internetdb: { verdict: 'malicious', ports: [22, 443], vulns: ['CVE-2021-44228'],
                       cveDetails: [{ id: 'CVE-2021-44228', score: 10, kev: true }], maxScore: 10, kevCount: 1 },
         greynoise: { verdict: 'malicious', classification: 'malicious', lastSeen: '2026-08-01' },
@@ -209,6 +222,8 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     truthy('summary shows worst CVE with KEV', /CVE-2021-44228/.test(sum.textContent) && /KEV/.test(sum.textContent));
     truthy('summary shows Tor exit', /Tor/i.test(sum.textContent));
     eq('one finding line per service', sum.querySelectorAll('.finding').length, 8);
+    truthy('plain-HTTP ip-api is off by default', !p.querySelector('.tab[data-svc="ipapi"]'));
+    truthy('HTTPS location source is on by default', !!p.querySelector('.tab[data-svc="geo"]'));
   }
 
   // ── 8. Pivots ────────────────────────────────────────────────────────────
@@ -216,7 +231,7 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
   {
     const env = makeEnv('<body><p>x</p></body>', {
       replies: {
-        ipapi: { verdict: 'clean', country: 'DE', hostname: 'mail.evil.com' },
+        geo: { verdict: 'unknown', country: 'DE', hostname: 'mail.evil.com' },
         internetdb: { verdict: 'clean', ports: [], vulns: [], hostnames: [] },
         greynoise: { verdict: 'clean', unseen: true },
         tor: { verdict: 'clean', isExit: false },
@@ -367,6 +382,37 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     truthy('worst verdict sorted first',
       rows[0].querySelector('.chip-dot').className.includes('malicious'));
     truthy('malware family shown in list', /Cobalt Strike/.test(listShadow.textContent));
+    truthy('repeat count shown for an indicator that occurs twice',
+      rows.some(r => /47\.95\.207\.79/.test(r.textContent) && /×2/.test(r.textContent)));
+
+    // Filter to unknown: only the ungraded ones remain, and clicking still works.
+    listShadow.querySelector('.tri-f[data-f="unknown"]').click();
+    const unk = [...listShadow.querySelectorAll('.tri-row[data-n]')];
+    truthy('filter keeps only that verdict',
+      unk.length > 0 && unk.every(r => r.querySelector('.chip-dot').className.includes('unknown')));
+    listShadow.querySelector('.tri-f[data-f="malicious"]').click();
+    eq('malicious filter shows the four hits', listShadow.querySelectorAll('.tri-row[data-n]').length, 4);
+  }
+
+  // ── MalwareBazaar appears only with an abuse.ch key ──────────────────────
+  console.log('\n[malwarebazaar]');
+  {
+    const hash = '094fd325049b8a9cf6d3e5ef2a6d4cc6a567d7d49c35f8bb8dd9e3c6acf3d78d';
+    const without = makeEnv('<body><p>x</p></body>');
+    without.fire({ action: 'showPanel', query: hash, type: 'sha256' });
+    await wait(60);
+    truthy('no MalwareBazaar tab without a key', !without.panel().querySelector('.tab[data-svc="bazaar"]'));
+
+    const env = makeEnv('<body><p>x</p></body>', {
+      local: { osint_keys: { bazaar: 'k' } },
+      replies: { bazaar: { verdict: 'malicious', signature: 'AgentTesla', fileName: 'invoice.exe', fileType: 'exe' } }
+    });
+    env.fire({ action: 'showPanel', query: hash, type: 'sha256' });
+    await wait(80);
+    const p = env.panel();
+    truthy('MalwareBazaar tab with a key', !!p.querySelector('.tab[data-svc="bazaar"]'));
+    truthy('summary names the family for a SHA-256', /AgentTesla/.test(p.querySelector('#pane-summary').textContent));
+    truthy('overall is malicious', p.querySelector('#overall').className.includes('malicious'));
   }
 
   // ── 14. Pivot graph ──────────────────────────────────────────────────────
@@ -441,7 +487,7 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
         feeds: { verdict: 'malicious', hits: [{ src: 'ThreatFox', malware: 'Cobalt Strike', threat: 'botnet_cc' }] },
         otx:   { verdict: 'malicious', pulseCount: 4, pulses: [{ name: 'Cobalt Strike infra', created: '2026-07-01' }],
                  families: ['Cobalt Strike'], attack: ['T1071', 'T1105'] },
-        ipapi: { verdict: 'suspicious', country: 'CN' }
+        geo:   { verdict: 'unknown', country: 'CN' }
       }
     });
     env.fire({ action: 'showPanel', query: '47.95.207.79', type: 'ip' });
@@ -468,6 +514,18 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
       if (el.shadowRoot && el.shadowRoot.querySelector('.cbtn[data-x="stix"]')) csh = el.shadowRoot;
     }
     truthy('case panel rendered', !!csh);
+
+    // A note and a sharing level, set the way a person would.
+    const note = csh.querySelector('.cnote');
+    note.value = 'seen in phishing wave | 2026-12';
+    note.dispatchEvent(new env.window.Event('change'));
+    const tlpSel = csh.querySelector('#ctlp');
+    eq('case defaults to TLP:AMBER', tlpSel.value, 'amber');
+    tlpSel.value = 'amber+strict';
+    tlpSel.dispatchEvent(new env.window.Event('change'));
+    await wait(40);
+    eq('note stored on the item', env.localStore.osint_case.items[0].note, 'seen in phishing wave | 2026-12');
+    eq('sharing level stored on the case', env.localStore.osint_case.tlp, 'amber+strict');
 
     // capture what a download would contain
     const downloads = [];
@@ -507,6 +565,11 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     const rel = bundle.objects.find(o => o.type === 'relationship');
     truthy('indicator indicates malware',
       rel && rel.relationship_type === 'indicates' && rel.source_ref === ind.id && rel.target_ref === mal.id);
+    const mark = bundle.objects.find(o => o.type === 'marking-definition');
+    truthy('STIX carries the TLP 1.0 amber marking (closest to AMBER+STRICT)',
+      mark && mark.id === 'marking-definition--f88d31f6-486f-44da-b317-01333bde0b82' && mark.definition.tlp === 'amber');
+    truthy('indicator references the marking', ind.object_marking_refs?.includes(mark.id));
+    eq('note becomes the indicator description', ind.description, 'seen in phishing wave | 2026-12');
 
     // ── MISP shape ──
     const misp = JSON.parse(blobs[1]);
@@ -515,11 +578,14 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     eq('MISP attribute type', attr.type, 'ip-dst');
     eq('MISP category', attr.category, 'Network activity');
     eq('to_ids set for malicious', attr.to_ids, true);
+    truthy('MISP event tagged with the TLP 2.0 level', misp.Event.Tag?.some(t => t.name === 'tlp:amber+strict'));
+    truthy('MISP comment carries the note', /phishing wave/.test(attr.comment));
 
     // ── CSV shape ──
     const csv = blobs[2].split('\n');
     truthy('CSV header', /^"value","type","verdict"/.test(csv[0]));
     truthy('CSV row quoted', csv[1].startsWith('"47.95.207.79"'));
+    truthy('CSV has note and TLP columns', /"note","tlp"/.test(csv[0]) && /"TLP:AMBER\+STRICT"/.test(csv[1]));
   }
 
   // ── 16. Large pages must not freeze the tab ──────────────────────────────
@@ -766,6 +832,7 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     const crt = p.querySelector('#pane-crtsh').textContent;
     truthy('timeout names the source and the wait', /crt\.sh did not answer within 30 seconds/.test(crt));
     truthy('raw timeout code never reaches the page', !/timeout:30000|Timed out/.test(p.textContent));
+    truthy('failed sources are counted, not read as "no record"', /did not answer/.test(p.querySelector('#overall').textContent));
     truthy('5xx is explained as the source\'s problem', /URLScan\.io is having trouble on its end \(HTTP 503\)/.test(p.querySelector('#pane-urlscan').textContent));
 
     const sentBefore = env.sent.filter(m => m.service === 'crtsh').length;
@@ -845,7 +912,7 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
         '45.33.32.156': { value: '45.33.32.156', type: 'ip', verdict: 'malicious', note: 'ThreatFox', malware: 'Phishing kit' }
       },
       replies: {
-        ipapi: { verdict: 'suspicious', country: 'RU', city: 'Moscow', isp: 'Bad Hosting LLC', as: 'AS12345 Bad Hosting', flags: ['Hosting / DC'] },
+        geo: { verdict: 'unknown', country: 'RU', city: 'Moscow', org: 'Bad Hosting LLC', as: 'AS12345' },
         rdap:  { registrar: 'Fake Registrar Inc', registered: new Date(Date.now() - 3 * 86400000).toISOString() }
       }
     });

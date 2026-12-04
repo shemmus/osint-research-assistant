@@ -1,7 +1,7 @@
 const DEFAULTS = {
   lang: 'en',
   theme: 'auto',
-  disabled: {},
+  disabled: { ipapi: true },   // plain HTTP, so opt-in
   rememberPanel: true,
   historyOn: true
 };
@@ -9,6 +9,7 @@ const DEFAULTS = {
 // `nc` marks sources whose terms restrict them to non-commercial use. Read
 // from each provider's own terms page, not assumed — see README "Licensing".
 const SERVICES = [
+  { id: 'geo',        label: 'ipinfo.io',         types: 'IPv4, IPv6' },
   { id: 'ipapi',      label: 'IP-API',            types: 'IPv4, IPv6', nc: true },
   { id: 'internetdb', label: 'Shodan InternetDB', types: 'IPv4, IPv6' },
   { id: 'greynoise',  label: 'GreyNoise',         types: 'IPv4, IPv6' },
@@ -28,7 +29,8 @@ const SERVICES = [
 
 const SVC_DESC = {
   en: {
-    ipapi: 'Geolocation, ISP, proxy and VPN detection',
+    geo: 'Location, network and reverse DNS, over HTTPS. 1,000 lookups a day per address',
+    ipapi: 'Adds proxy, VPN and hosting flags. Plain HTTP only, so the address you look up is sent unencrypted. Off by default',
     internetdb: 'Open ports and known CVEs, enriched with CVSS scores',
     greynoise: 'Internet scanner classification',
     tor: 'Checks the IP against the public Tor exit node list',
@@ -45,7 +47,8 @@ const SVC_DESC = {
     cve: 'CVSS score, severity and CISA KEV (actively exploited) status'
   },
   tr: {
-    ipapi: 'Coğrafi konum, ISP, proxy ve VPN tespiti',
+    geo: 'Konum, ağ ve ters DNS, HTTPS üzerinden. Adres başına günde 1.000 sorgu',
+    ipapi: 'Proxy, VPN ve hosting işaretleri ekler. Yalnızca düz HTTP çalışır, yani sorguladığınız adres şifresiz gider. Varsayılan olarak kapalı',
     internetdb: 'Açık portlar ve CVE\'ler, CVSS skorlarıyla zenginleştirilmiş',
     greynoise: 'İnternet tarayıcı sınıflandırması',
     tor: 'IP\'yi genel Tor çıkış nodu listesiyle karşılaştırır',
@@ -88,7 +91,11 @@ const UI = {
     keysLabel: 'API keys (optional)',
     keysDesc: 'Each key adds one source. Leave them empty and nothing else changes. Keys stay on this device and are not synced.',
     vtDesc: 'Antivirus verdicts for IPs, domains and file hashes. The free tier allows 4 requests a minute.',
-    shodanDesc: 'Service banners and product versions, beyond what the free InternetDB returns.',
+    shodanDesc: 'Service banners and product versions, beyond what the free InternetDB returns. Shodan only accepts the key as part of the request address; it is sent over HTTPS.',
+    bazaarDesc: 'Malware family, file name and first sighting for MD5, SHA-1 and SHA-256 hashes. The key is free at auth.abuse.ch.',
+    test: 'Test', testing: 'Checking…',
+    keyOk: 'Key accepted.', keyBad: 'Key rejected.', keyQuota: 'Key accepted, but the quota is used up for now.',
+    keyEmpty: 'Enter a key first.', keyErr: (r) => `Could not check: ${r}.`,
     general: 'General', services: 'Sources', shortcuts: 'Keyboard shortcuts', data: 'Data',
     lang: 'Language',
     theme: 'Panel theme', themeD: 'Auto follows your system setting.',
@@ -126,7 +133,11 @@ const UI = {
     keysLabel: 'API anahtarları (isteğe bağlı)',
     keysDesc: 'Her anahtar bir kaynak ekler. Boş bırakırsanız başka hiçbir şey değişmez. Anahtarlar bu cihazda kalır, senkronize edilmez.',
     vtDesc: 'IP, domain ve dosya hash\'leri için antivirüs sonuçları. Ücretsiz katman dakikada 4 istek verir.',
-    shodanDesc: 'Ücretsiz InternetDB\'nin ötesinde servis banner\'ları ve ürün sürümleri.',
+    shodanDesc: 'Ücretsiz InternetDB\'nin ötesinde servis banner\'ları ve ürün sürümleri. Shodan anahtarı yalnızca istek adresinin içinde kabul ediyor; HTTPS üzerinden gönderilir.',
+    bazaarDesc: 'MD5, SHA-1 ve SHA-256 hash\'leri için zararlı ailesi, dosya adı ve ilk görülme. Anahtar auth.abuse.ch adresinde ücretsiz.',
+    test: 'Test et', testing: 'Kontrol ediliyor…',
+    keyOk: 'Anahtar kabul edildi.', keyBad: 'Anahtar reddedildi.', keyQuota: 'Anahtar geçerli ama kota şimdilik dolmuş.',
+    keyEmpty: 'Önce bir anahtar girin.', keyErr: (r) => `Kontrol edilemedi: ${r}.`,
     general: 'Genel', services: 'Kaynaklar', shortcuts: 'Klavye kısayolları', data: 'Veri',
     lang: 'Dil',
     theme: 'Panel teması', themeD: 'Otomatik, sistem ayarınızı izler.',
@@ -206,7 +217,8 @@ function render() {
 
   txt('l-feeds', u.feeds);    txt('d-feed', u.feedDesc);  txt('btn-feed', u.feedBtn);
   txt('l-keys', u.keysLabel); txt('d-keys', u.keysDesc);
-  txt('d-vt', u.vtDesc);      txt('d-shodan', u.shodanDesc);
+  txt('d-vt', u.vtDesc);      txt('d-shodan', u.shodanDesc);  txt('d-bazaar', u.bazaarDesc);
+  document.querySelectorAll('.ktest').forEach(b => { b.textContent = u.test; });
   txt('l-services', u.services);
   txt('nc-notice', u.ncNotice);
   txt('l-shortcuts', u.shortcuts);
@@ -251,7 +263,7 @@ async function loadKeys() {
 
 async function wireKeys() {
   const keys = await loadKeys();
-  for (const id of ['vt', 'shodan']) {
+  for (const id of ['vt', 'shodan', 'bazaar']) {
     const el = $(`key-${id}`);
     if (!el) continue;
     if (keys[id]) { el.value = keys[id]; el.classList.add('set'); }
@@ -265,6 +277,29 @@ async function wireKeys() {
     });
   }
 }
+
+// Ask the provider whether the key works, without saving anything.
+async function testKey(id) {
+  const u = UI[settings.lang] || UI.en;
+  const out = $(`kt-${id}`);
+  const key = $(`key-${id}`).value.trim();
+  out.className = 'meta';
+  if (!key) { out.textContent = u.keyEmpty; return; }
+  out.textContent = u.testing;
+  let r;
+  try { r = await chrome.runtime.sendMessage({ action: 'testKey', provider: id, key }); }
+  catch (e) { r = { ok: false, reason: e.message }; }
+  if (r?.ok) {
+    out.className = 'meta good';
+    out.textContent = u.keyOk + (r.detail ? ` ${r.detail}.` : '');
+  } else {
+    out.className = 'meta bad';
+    out.textContent = r?.reason === 'rejected' ? u.keyBad
+                    : r?.reason === 'quota' ? u.keyQuota
+                    : u.keyErr(humanError(r?.reason || 'error'));
+  }
+}
+document.querySelectorAll('.ktest').forEach(b => b.addEventListener('click', () => testKey(b.dataset.k)));
 
 // ── Source health ───────────────────────────────────────────────────────────
 async function paintHealth() {
@@ -338,7 +373,7 @@ $('btn-history').addEventListener('click', async () => {
   flash((UI[settings.lang] || UI.en).cleared);
 });
 $('btn-reset').addEventListener('click', async () => {
-  settings = { ...DEFAULTS, disabled: {} };
+  settings = { ...DEFAULTS, disabled: { ...DEFAULTS.disabled } };
   try { await chrome.storage.local.remove('osint_box'); } catch (_) {}
   await save();
   render();

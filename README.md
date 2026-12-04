@@ -42,6 +42,7 @@ All keyless. Probed on a schedule by CI; see `test/sources.js`.
 | AlienVault OTX | Which campaign? Which MITRE ATT&CK techniques? |
 | Team Cymru MHR | Is this hash known malware? What is the AV detection rate? |
 | CIRCL hashlookup | Is this hash a known *legitimate* file? (NSRL) |
+| ipinfo.io | Location, network and reverse DNS, over HTTPS |
 | Shodan InternetDB + CVE-Search | Open ports, CVEs enriched with CVSS and CISA KEV status |
 | GreyNoise | Internet-wide scanner classification |
 | Tor exit list | Is this a Tor exit node? |
@@ -49,9 +50,19 @@ All keyless. Probed on a schedule by CI; see `test/sources.js`.
 | RDAP, crt.sh, Google DNS, URLScan.io | Registration, certificates, records, scan history |
 | mailcheck.ai | Disposable address, spam and MX checks |
 
-**Optional keys** (VirusTotal, Shodan) add depth. Nothing degrades without
-them; those tabs simply do not appear. Keys are stored in `storage.local` and
-never synced.
+**Optional keys** (VirusTotal, Shodan, abuse.ch for MalwareBazaar) add depth.
+Nothing degrades without them; those tabs simply do not appear. Keys are stored
+in `storage.local` and never synced, and Settings can test each one before you
+rely on it. VirusTotal and abuse.ch take the key in a request header. Shodan's
+API accepts it only as a query parameter, so it is part of the request URL; it
+travels over HTTPS and is never written to an error or the source-health log.
+
+MalwareBazaar is the one hash source that covers SHA-256 and names the family.
+abuse.ch made its lookup API key-only; the key is free at auth.abuse.ch.
+
+**ip-api.com** (proxy, VPN and hosting flags) only speaks plain HTTP, which
+would send the address under investigation across the network unencrypted. It
+is off by default since 2.6 and can be turned on in Settings.
 
 ---
 
@@ -74,7 +85,7 @@ for online orders" as forbidden commercial usage, which is squarely the work a
 SOC analyst does.
 
 These four are labelled **non-commercial** in Settings and can be switched off
-individually. With them off the extension still works: ThreatFox, URLhaus and
+individually (ip-api is already off by default, for the HTTP reason above). With them off the extension still works: ThreatFox, URLhaus and
 Feodo (feeds), OTX, Shodan InternetDB, GreyNoise, Tor exit list, RDAP, crt.sh,
 Google DNS, URLScan.io, CIRCL and mailcheck.ai remain.
 
@@ -104,8 +115,8 @@ names them.
 ```bash
 cd test
 npm install
-node unit.js       # 44 tests — refang, IOC typing, scan patterns
-node harness.js    # 140 tests — panel, triage, graph, exports (jsdom)
+node unit.js       # 44 tests: refang, IOC typing, scan patterns
+node harness.js    # 159 tests: panel, triage, graph, case, exports (jsdom)
 node sources.js    # probe every keyless source
 ```
 
@@ -127,7 +138,14 @@ select this folder.
   and the panel cannot leak into the page.
 - **`chrome.storage.session`** for the response cache — an MV3 service worker
   is killed after ~30 s idle, so an in-memory `Map` would be perpetually cold.
-- **No dependencies.** The force-directed graph is ~120 lines of canvas and
-  arithmetic.
+- **No dependencies, no build step.** The page-side code is plain scripts in
+  `content/` (core, i18n, styles, render, scan, paste, case, graph, panel).
+  They are injected together, once per page, into the extension's isolated
+  world and share one global scope; `CONTENT_FILES` in `background.js` is the
+  load order and the test harness reads it from there. The force-directed graph
+  is ~120 lines of canvas and arithmetic.
+- **Case exports carry TLP.** STIX 2.1 only predefines TLP 1.0 markings, so
+  TLP:CLEAR exports as WHITE and AMBER+STRICT as AMBER there; MISP gets the
+  exact TLP 2.0 tag.
 
 For authorized security research only.
