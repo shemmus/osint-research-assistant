@@ -530,7 +530,9 @@ async function expandNode(value, type) {
     return { neighbours: [], _na: true };
   }
 
-  return { neighbours: out };
+  // The node being expanded is checked too: the root of a graph is added
+  // without a verdict, and this is the first time anything looks it up.
+  return { neighbours: out, flagged: !!matchIndex(idx, String(value).toLowerCase(), type) };
 }
 
 // ── Bulk triage ────────────────────────────────────────────────────────────

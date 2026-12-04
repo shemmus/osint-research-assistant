@@ -158,6 +158,7 @@ function expandGraphNode(node) {
   chrome.runtime.sendMessage({ action: 'expand', value: node.value, type: node.type }, (res) => {
     node.loading = false;
     node.expanded = true;
+    if (!chrome.runtime.lastError && res && res.flagged) node.flagged = true;
     if (!chrome.runtime.lastError && res && res.neighbours) {
       res.neighbours.forEach(nb => {
         const child = addNode(nb.value, nb.type, node.depth + 1, node, nb.flagged, nb.rel, nb.label);

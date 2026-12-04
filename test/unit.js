@@ -20,8 +20,8 @@ const sandbox = {
   setTimeout, clearTimeout, AbortController, console
 };
 vm.createContext(sandbox);
-vm.runInContext(src + '\n;globalThis.__T = { refang, detectIOCType, analyze, otx };', sandbox);
-const { refang, detectIOCType, analyze, otx } = sandbox.__T;
+vm.runInContext(src + '\n;globalThis.__T = { refang, detectIOCType, analyze, otx, expandNode, setIdx: (i) => { memoIndex = i; } };', sandbox);
+const { refang, detectIOCType, analyze, otx, expandNode, setIdx } = sandbox.__T;
 
 let pass = 0, fail = 0;
 function eq(label, got, want) {
@@ -130,6 +130,14 @@ eq('comma list',       m('1.1.1.1, 8.8.4.4').join(),              '1.1.1.1,8.8.4
   r = await run({ validation: [{ source: 'majestic', name: 'Whitelisted domain' }],
                   pulse_info: { count: 1, pulses: [pulse('AlienVault', 20000)] } });
   eq('AlienVault pulse overrides whitelist', r.verdict, 'suspicious');
+
+  console.log('\n=== graph root carries its own feed verdict ===');
+  setIdx({ v: 2, at: Date.now(), tf: {}, uh: {}, fd: {}, op: { 'phish.example.net': 1 }, counts: {}, needKey: [] });
+  sandbox.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
+  let e = await expandNode('Phish.example.net', 'domain');
+  eq('root in OpenPhish is flagged', e.flagged, true);
+  e = await expandNode('clean.example.net', 'domain');
+  eq('root not in a feed is not flagged', e.flagged, false);
 
   console.log(`\n${pass} passed, ${fail} failed\n`);
   process.exit(fail ? 1 : 0);
