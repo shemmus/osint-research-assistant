@@ -36,7 +36,7 @@ const SVC_DESC = {
     crtsh: 'Certificate Transparency logs and subdomains',
     dns: 'A, AAAA, MX, TXT, NS and CNAME records',
     urlscan: 'Past scan history and malicious verdicts',
-    feeds: 'ThreatFox, URLhaus, Feodo and OpenPhish — matched locally, with malware family names',
+    feeds: 'ThreatFox, URLhaus, Feodo and OpenPhish, matched on this device; names the malware family',
     otx: 'Community threat reports: campaign names and MITRE ATT&CK techniques',
     ripe: 'Which AS announces this address, and how large that network is',
     mhr: 'Is this hash known malware? Returns the antivirus detection rate',
@@ -53,7 +53,7 @@ const SVC_DESC = {
     crtsh: 'Sertifika Şeffaflığı kayıtları ve alt domainler',
     dns: 'A, AAAA, MX, TXT, NS ve CNAME kayıtları',
     urlscan: 'Geçmiş tarama kayıtları ve zararlı yargıları',
-    feeds: 'ThreatFox, URLhaus, Feodo ve OpenPhish — yerelde eşleştirilir, zararlı ailesi adıyla',
+    feeds: 'ThreatFox, URLhaus, Feodo ve OpenPhish, bu cihazda eşleştirilir; zararlı ailesini adlandırır',
     otx: 'Topluluk tehdit raporları: kampanya adları ve MITRE ATT&CK teknikleri',
     ripe: 'Bu adresi hangi AS duyuruyor ve o ağ ne kadar büyük',
     mhr: 'Bu hash bilinen zararlı yazılım mı? Antivirüs tespit oranını verir',
@@ -63,90 +63,88 @@ const SVC_DESC = {
   }
 };
 
+// Step text is static and ours, so it may carry <kbd>; nothing from storage
+// or the network is ever put into these strings.
 const UI = {
   en: {
-    title: 'Settings', sub: 'OSINT Research Assistant',
-    how: 'How it works',
-    h1: 'Select an indicator on any page, then right-click or press Ctrl+Shift+O',
-    h1d: 'Works with defanged text too — 185.220.101[.]45 and hxxps://evil[.]com are understood.',
-    h2: 'Or type one straight into the toolbar popup',
-    h2d: 'Results open in a floating panel on the page. The Summary tab answers the question; the other tabs show the detail.',
-    h3: 'Scan a whole page for indicators',
-    h3d: 'Ctrl+Shift+U, or the button in the popup. Every IP, domain, email and hash on the page gets underlined — click any to look it up.',
-    h6: 'Or paste a report straight in',
-    h6d: 'The "Paste" button in the popup triages text that isn\'t on any page — an email body, a Slack message, text copied from a PDF. Same zero-cost local index, no page required. In that same box, "Analyze as email" checks SPF/DKIM/DMARC, finds the true originating IP behind the Received chain, and flags a From:/Return-Path mismatch.',
-    h5: 'Walk the infrastructure with the pivot graph',
-    h5d: 'Looking up an IP, domain, URL or ASN shows a highlighted Graph button next to the result. Opens a node map — IP → announcing AS → other prefixes on that AS; domain → resolved addresses → name servers → subdomains from certificate transparency. Double-click a node to expand it.',
-    h4: 'Supported indicators',
+    title: 'OSINT Research Assistant', sub: 'Settings',
+    welcomeSub: 'Installed. It works as is: no account, no key, nothing to set up first.',
+    pin: 'Tip: pin it from the puzzle-piece menu in the toolbar so the popup is one click away.',
+    how: 'Using it',
+    steps: [
+      'Select an IP, domain, URL, email, hash or CVE on any page and press <kbd>Ctrl+Shift+O</kbd>, or right-click it. Defanged text such as <code>185.220.101[.]45</code> works too.',
+      'Press <kbd>Ctrl+Shift+U</kbd> to grade every indicator on the page at once, worst first. This uses the local feed index, so it sends no lookups.',
+      'For text that is not on a page, such as an email or a chat message, use <b>Paste</b> in the toolbar popup. Pasted email headers get SPF, DKIM and DMARC checks and the originating IP.',
+      'On an IP or domain result, <b>Graph</b> shows what it connects to: the network that announces it, its name servers, subdomains from certificates. Double-click a node to go one step further.'
+    ],
+    types: 'Recognised: IPv4, IPv6, domain, URL, email, MD5, SHA-1, SHA-256, CVE.',
     feeds: 'Threat feeds',
-    feedName: 'Local threat index',
-    feedDesc: 'Downloaded once and matched on your device, so page triage costs no API requests.',
+    feedDesc: 'ThreatFox, URLhaus, Feodo and OpenPhish are downloaded every six hours and matched on this device.',
     feedBtn: 'Refresh now', feedBusy: 'Refreshing…',
-    feedStat: (n, when) => `${n} indicators · updated ${when}`,
-    feedNone: 'Not built yet',
-    healthLine: (rate, n, ms) => `${rate}% success over ${n} calls · ${ms}ms avg`,
+    feedStat: (n, when) => `${n} indicators, updated ${when}`,
+    feedNone: 'Not downloaded yet.',
+    healthLine: (rate, n, ms) => `${rate}% of ${n} recent calls answered, ${ms} ms on average`,
     resetHealth: 'Reset source stats',
-    keysLabel: 'Optional API keys',
-    keysDesc: 'Everything works without these. A key only adds a source — nothing stops working if you leave them empty. Keys are stored on this device only and never synced.',
-    vtDesc: '70+ antivirus engines for IPs, domains and file hashes. Free tier: 4 requests/min.',
-    shodanDesc: 'Full host detail: banners, product versions and CVEs beyond the free InternetDB view.',
-    general: 'General', services: 'Services', shortcuts: 'Keyboard shortcuts', data: 'Data',
-    lang: 'Language', langD: 'Applies to the toolbar popup, the results panel and this page.',
+    keysLabel: 'API keys (optional)',
+    keysDesc: 'Each key adds one source. Leave them empty and nothing else changes. Keys stay on this device and are not synced.',
+    vtDesc: 'Antivirus verdicts for IPs, domains and file hashes. The free tier allows 4 requests a minute.',
+    shodanDesc: 'Service banners and product versions, beyond what the free InternetDB returns.',
+    general: 'General', services: 'Sources', shortcuts: 'Keyboard shortcuts', data: 'Data',
+    lang: 'Language',
     theme: 'Panel theme', themeD: 'Auto follows your system setting.',
     auto: 'Auto', dark: 'Dark', light: 'Light',
-    remember: 'Remember panel position', rememberD: 'Reopen the panel where you last dragged it.',
-    history: 'Keep lookup history', historyD: 'Stores the last 50 lookups on this device only.',
-    sc1: 'Lookup selected text', sc2: 'Toggle page scanner',
-    scD: 'Change these at <code>chrome://extensions/shortcuts</code>',
+    remember: 'Remember panel position', rememberD: 'Reopen the panel where you last left it.',
+    history: 'Keep lookup history', historyD: 'The last 50 lookups, on this device only.',
+    sc1: 'Look up selected text', sc2: 'Triage the page',
+    scD: 'Change them at <code>chrome://extensions/shortcuts</code>.',
     clearCache: 'Clear cache', clearHistory: 'Clear history', reset: 'Reset settings',
     saved: 'Saved', cleared: 'Cleared',
-    ncBadge: 'non-commercial',
-    ncTitle: 'This provider\'s terms restrict it to non-commercial use. Using it at work may breach them — turn it off, or buy the provider\'s commercial tier.',
-    ncNotice: 'Sources marked <b>non-commercial</b> are free only for personal and research use. Their terms do not cover use inside a company, even by a security team. Switch them off if that applies to you.',
-    foot: 'Everything is stored on your device. No account, no server, no telemetry.'
+    ncBadge: 'non-commercial terms',
+    ncTitle: 'This provider\'s terms limit free use to non-commercial purposes.',
+    ncNotice: 'Four sources are free for personal and research use only. Their terms do not cover use at a company, a security team included. If that is you, turn them off or buy the provider\'s commercial plan.',
+    foot: 'Settings sync with your browser profile. Keys, history and cached results stay on this device. Lookups go from your browser straight to each source.'
   },
   tr: {
-    title: 'Ayarlar', sub: 'OSINT Research Assistant',
-    how: 'Nasıl çalışır',
-    h1: 'Herhangi bir sayfada bir gösterge seçin, sağ tıklayın veya Ctrl+Shift+O yapın',
-    h1d: 'Zararsızlaştırılmış metinle de çalışır — 185.220.101[.]45 ve hxxps://evil[.]com anlaşılır.',
-    h2: 'Ya da doğrudan araç çubuğu penceresine yazın',
-    h2d: 'Sonuçlar sayfada kayan bir panelde açılır. Özet sekmesi sorunun cevabını verir, diğer sekmeler ayrıntıyı gösterir.',
-    h3: 'Tüm sayfayı göstergeler için tarayın',
-    h3d: 'Ctrl+Shift+U veya penceredeki düğme. Sayfadaki her IP, domain, e-posta ve hash altı çizili olur — tıklayarak sorgularsınız.',
-    h6: 'Ya da bir raporu direkt yapıştırın',
-    h6d: 'Popup\'taki "Yapıştır" düğmesi, herhangi bir sayfada olmayan metni triyaj eder — bir e-posta metni, bir Slack mesajı, PDF\'ten kopyalanan yazı. Aynı sıfır maliyetli yerel indeks, sayfa gerekmez. Aynı kutuda "E-posta olarak analiz et" ile SPF/DKIM/DMARC kontrol edilir, Received zincirindeki gerçek kaynak IP bulunur ve From:/Return-Path uyuşmazlığı işaretlenir.',
-    h5: 'Pivot grafiği ile altyapıyı gezin',
-    h5d: 'Bir IP, domain, URL veya ASN sorguladığınızda sonucun yanında vurgulanmış bir Grafik düğmesi belirir. Bir düğüm haritası açılır — IP → duyuran AS → o AS\'nin diğer prefix\'leri; domain → çözümlenen adresler → name server\'lar → sertifika şeffaflığından alt domainler. Bir düğüme çift tıklayarak genişletin.',
-    h4: 'Desteklenen göstergeler',
+    title: 'OSINT Research Assistant', sub: 'Ayarlar',
+    welcomeSub: 'Kuruldu. Olduğu gibi çalışır: hesap, anahtar veya ön ayar gerekmez.',
+    pin: 'İpucu: araç çubuğundaki yapboz menüsünden sabitleyin, açılır pencere tek tıkla açılsın.',
+    how: 'Kullanım',
+    steps: [
+      'Herhangi bir sayfada bir IP, domain, URL, e-posta, hash veya CVE seçip <kbd>Ctrl+Shift+O</kbd> tuşlarına basın ya da sağ tıklayın. <code>185.220.101[.]45</code> gibi zararsızlaştırılmış metin de olur.',
+      'Sayfadaki tüm göstergeleri tek seferde, en kötüsü önde olacak şekilde derecelendirmek için <kbd>Ctrl+Shift+U</kbd>. Yerel feed indeksini kullanır, hiçbir sorgu göndermez.',
+      'Bir sayfada olmayan metin için (e-posta, sohbet mesajı) açılır penceredeki <b>Yapıştır</b> düğmesini kullanın. Yapıştırılan e-posta başlıklarında SPF, DKIM, DMARC ve kaynak IP kontrol edilir.',
+      'Bir IP veya domain sonucunda <b>Grafik</b>, neye bağlandığını gösterir: onu duyuran ağ, name server\'lar, sertifikalardaki alt domainler. Bir adım ileri gitmek için düğüme çift tıklayın.'
+    ],
+    types: 'Tanınanlar: IPv4, IPv6, domain, URL, e-posta, MD5, SHA-1, SHA-256, CVE.',
     feeds: 'Tehdit feed\'leri',
-    feedName: 'Yerel tehdit indeksi',
-    feedDesc: 'Bir kez indirilip cihazınızda eşleştirilir, böylece sayfa triyajı hiç API isteği harcamaz.',
+    feedDesc: 'ThreatFox, URLhaus, Feodo ve OpenPhish altı saatte bir indirilir ve bu cihazda eşleştirilir.',
     feedBtn: 'Şimdi yenile', feedBusy: 'Yenileniyor…',
-    feedStat: (n, when) => `${n} gösterge · güncelleme ${when}`,
-    feedNone: 'Henüz oluşturulmadı',
-    healthLine: (rate, n, ms) => `${n} çağrıda %${rate} başarı · ortalama ${ms}ms`,
+    feedStat: (n, when) => `${n} gösterge, güncelleme ${when}`,
+    feedNone: 'Henüz indirilmedi.',
+    healthLine: (rate, n, ms) => `son ${n} çağrının %${rate} kadarı yanıtlandı, ortalama ${ms} ms`,
     resetHealth: 'Kaynak istatistiklerini sıfırla',
-    keysLabel: 'İsteğe bağlı API anahtarları',
-    keysDesc: 'Bunlar olmadan her şey çalışır. Anahtar yalnızca kaynak ekler — boş bırakırsanız hiçbir şey bozulmaz. Anahtarlar yalnızca bu cihazda saklanır, senkronize edilmez.',
-    vtDesc: 'IP, domain ve dosya hash\'leri için 70+ antivirüs motoru. Ücretsiz kota: dakikada 4 istek.',
-    shodanDesc: 'Tam sunucu detayı: banner\'lar, ürün sürümleri ve ücretsiz InternetDB\'nin ötesinde CVE\'ler.',
-    general: 'Genel', services: 'Servisler', shortcuts: 'Klavye kısayolları', data: 'Veri',
-    lang: 'Dil', langD: 'Araç çubuğu penceresine, sonuç paneline ve bu sayfaya uygulanır.',
-    theme: 'Panel teması', themeD: 'Otomatik, sistem ayarını takip eder.',
-    auto: 'Oto', dark: 'Koyu', light: 'Açık',
-    remember: 'Panel konumunu hatırla', rememberD: 'Paneli en son sürüklediğiniz yerde açar.',
-    history: 'Sorgu geçmişini tut', historyD: 'Son 50 sorguyu yalnızca bu cihazda saklar.',
-    sc1: 'Seçili metni sorgula', sc2: 'Sayfa taramasını aç/kapat',
-    scD: '<code>chrome://extensions/shortcuts</code> adresinden değiştirebilirsiniz',
+    keysLabel: 'API anahtarları (isteğe bağlı)',
+    keysDesc: 'Her anahtar bir kaynak ekler. Boş bırakırsanız başka hiçbir şey değişmez. Anahtarlar bu cihazda kalır, senkronize edilmez.',
+    vtDesc: 'IP, domain ve dosya hash\'leri için antivirüs sonuçları. Ücretsiz katman dakikada 4 istek verir.',
+    shodanDesc: 'Ücretsiz InternetDB\'nin ötesinde servis banner\'ları ve ürün sürümleri.',
+    general: 'Genel', services: 'Kaynaklar', shortcuts: 'Klavye kısayolları', data: 'Veri',
+    lang: 'Dil',
+    theme: 'Panel teması', themeD: 'Otomatik, sistem ayarınızı izler.',
+    auto: 'Otomatik', dark: 'Koyu', light: 'Açık',
+    remember: 'Panel konumunu hatırla', rememberD: 'Paneli en son bıraktığınız yerde açar.',
+    history: 'Sorgu geçmişini tut', historyD: 'Son 50 sorgu, yalnızca bu cihazda.',
+    sc1: 'Seçili metni sorgula', sc2: 'Sayfayı triyaj et',
+    scD: '<code>chrome://extensions/shortcuts</code> adresinden değiştirebilirsiniz.',
     clearCache: 'Önbelleği temizle', clearHistory: 'Geçmişi temizle', reset: 'Ayarları sıfırla',
     saved: 'Kaydedildi', cleared: 'Temizlendi',
-    ncBadge: 'ticari değil',
-    ncTitle: 'Bu sağlayıcının şartları yalnızca ticari olmayan kullanıma izin veriyor. İşyerinde kullanmak bunu ihlal edebilir — kapatın ya da sağlayıcının ticari paketini alın.',
-    ncNotice: '<b>Ticari değil</b> işaretli kaynaklar yalnızca kişisel ve araştırma amaçlı kullanım için ücretsizdir. Şartları, bir güvenlik ekibi tarafından bile olsa şirket içi kullanımı kapsamaz. Durum sizin için geçerliyse bu kaynakları kapatın.',
-    foot: 'Her şey cihazınızda saklanır. Hesap yok, sunucu yok, telemetri yok.'
+    ncBadge: 'ticari olmayan kullanım şartı',
+    ncTitle: 'Bu sağlayıcının şartları ücretsiz kullanımı ticari olmayan amaçlarla sınırlar.',
+    ncNotice: 'Dört kaynak yalnızca kişisel ve araştırma amaçlı kullanımda ücretsizdir. Şartları, bir güvenlik ekibi dahil şirket içi kullanımı kapsamaz. Durumunuz buysa bunları kapatın ya da sağlayıcının ticari planını alın.',
+    foot: 'Ayarlar tarayıcı profilinizle senkronize olur. Anahtarlar, geçmiş ve önbellek bu cihazda kalır. Sorgular tarayıcınızdan doğrudan her kaynağa gider.'
   }
 };
+
+const WELCOME = new URLSearchParams(location.search).has('welcome');
 
 let settings = { ...DEFAULTS };
 
@@ -186,78 +184,49 @@ function flash(text) {
 function render() {
   const u = UI[settings.lang] || UI.en;
   document.documentElement.lang = settings.lang;
+  const txt = (id, v) => { $(id).textContent = v; };
 
-  $('h-title').textContent     = u.title;
-  $('h-sub').textContent       = u.sub;
-  $('l-how').textContent  = u.how;
-  $('n-h1').textContent   = u.h1;
-  $('d-h1').textContent   = u.h1d;
-  $('n-h2').textContent   = u.h2;
-  $('d-h2').textContent   = u.h2d;
-  $('n-h3').textContent   = u.h3;
-  $('d-h3').textContent   = u.h3d;
-  $('n-h6').textContent   = u.h6;
-  $('d-h6').textContent   = u.h6d;
-  $('n-h5').textContent   = u.h5;
-  $('d-h5').textContent   = u.h5d;
-  $('n-h4').textContent   = u.h4;
-  $('nc-notice').innerHTML  = u.ncNotice;
-  $('l-keys').textContent   = u.keysLabel;
-  $('d-keys').textContent   = u.keysDesc;
-  $('d-vt').textContent     = u.vtDesc;
-  $('d-shodan').textContent = u.shodanDesc;
-  $('l-feeds').textContent  = u.feeds;
-  $('n-feed').textContent   = u.feedName;
-  $('d-feed').textContent   = u.feedDesc;
-  $('btn-feed').textContent = u.feedBtn;
-  $('l-general').textContent   = u.general;
-  $('l-services').textContent  = u.services;
-  $('l-shortcuts').textContent = u.shortcuts;
-  $('l-data').textContent      = u.data;
+  txt('h-title', u.title);
+  txt('h-sub', WELCOME ? u.welcomeSub : u.sub);
+  txt('h-pin', WELCOME ? u.pin : '');
+  txt('l-how', u.how);
+  $('steps').innerHTML = u.steps.map(x => `<li>${x}</li>`).join('');
+  txt('types', u.types);
 
-  $('n-lang').textContent     = u.lang;
-  $('d-lang').textContent     = u.langD;
-  $('n-theme').textContent    = u.theme;
-  $('d-theme').textContent    = u.themeD;
-  $('th-auto').textContent    = u.auto;
-  $('th-dark').textContent    = u.dark;
-  $('th-light').textContent   = u.light;
-  $('n-remember').textContent = u.remember;
-  $('d-remember').textContent = u.rememberD;
-  $('n-history').textContent  = u.history;
-  $('d-history').textContent  = u.historyD;
-
-  $('n-sc1').textContent     = u.sc1;
-  $('n-sc2').textContent     = u.sc2;
-  $('d-shortcuts').innerHTML = u.scD;
-
-  $('btn-health').textContent  = u.resetHealth;
-  $('btn-cache').textContent   = u.clearCache;
-  $('btn-history').textContent = u.clearHistory;
-  $('btn-reset').textContent   = u.reset;
-  $('foot').textContent        = u.foot;
-
+  txt('l-general', u.general);
+  txt('n-lang', u.lang);
+  txt('n-theme', u.theme);    txt('d-theme', u.themeD);
+  txt('th-auto', u.auto);     txt('th-dark', u.dark);   txt('th-light', u.light);
+  txt('n-remember', u.remember); txt('d-remember', u.rememberD);
+  txt('n-history', u.history);   txt('d-history', u.historyD);
+  $('sel-lang').value  = settings.lang;
+  $('sel-theme').value = settings.theme;
   $('cb-remember').checked = settings.rememberPanel !== false;
   $('cb-history').checked  = settings.historyOn !== false;
 
-  document.querySelectorAll('#seg-lang button').forEach(b =>
-    b.classList.toggle('active', b.dataset.v === settings.lang));
-  document.querySelectorAll('#seg-theme button').forEach(b =>
-    b.classList.toggle('active', b.dataset.v === settings.theme));
+  txt('l-feeds', u.feeds);    txt('d-feed', u.feedDesc);  txt('btn-feed', u.feedBtn);
+  txt('l-keys', u.keysLabel); txt('d-keys', u.keysDesc);
+  txt('d-vt', u.vtDesc);      txt('d-shodan', u.shodanDesc);
+  txt('l-services', u.services);
+  txt('nc-notice', u.ncNotice);
+  txt('l-shortcuts', u.shortcuts);
+  txt('n-sc1', u.sc1);        txt('n-sc2', u.sc2);
+  $('d-shortcuts').innerHTML = u.scD;
+  txt('l-data', u.data);
+  txt('btn-health', u.resetHealth); txt('btn-cache', u.clearCache);
+  txt('btn-history', u.clearHistory); txt('btn-reset', u.reset);
+  txt('foot', u.foot);
 
   const desc = SVC_DESC[settings.lang] || SVC_DESC.en;
   $('svc-list').innerHTML = SERVICES.map(s => `
-    <div class="opt">
-      <div class="opt-main">
-        <div class="opt-name">${esc(s.label)}</div>
-        <div class="opt-desc">${esc(desc[s.id] || '')}</div>
-        <div class="types">${esc(s.types)}${s.nc ? ` <span class="nc" title="${esc(u.ncTitle)}">${esc(u.ncBadge)}</span>` : ''}</div>
-      </div>
-      <label class="sw">
-        <input type="checkbox" data-svc="${esc(s.id)}"${settings.disabled[s.id] ? '' : ' checked'}>
-        <span></span>
-      </label>
-    </div>`).join('');
+    <label class="check opt-svc">
+      <input type="checkbox" data-svc="${esc(s.id)}"${settings.disabled[s.id] ? '' : ' checked'}>
+      <span class="opt-main">
+        <span>${esc(s.label)}</span>
+        <span class="opt-desc"> · ${esc(desc[s.id] || '')}</span>
+        <span class="meta" style="display:block">${esc(s.types)}${s.nc ? ` · <span class="nc" title="${esc(u.ncTitle)}">${esc(u.ncBadge)}</span>` : ''}</span>
+      </span>
+    </label>`).join('');
 
   paintHealth();
 
@@ -306,7 +275,7 @@ async function paintHealth() {
   } catch (_) { return; }
 
   const u = UI[settings.lang] || UI.en;
-  document.querySelectorAll('#svc-list .opt').forEach(row => {
+  document.querySelectorAll('#svc-list .opt-svc').forEach(row => {
     const cb = row.querySelector('input[data-svc]');
     if (!cb) return;
     const s = h[cb.dataset.svc];
@@ -319,11 +288,16 @@ async function paintHealth() {
     if (!s || (!s.ok && !s.fail)) { el.textContent = ''; return; }
     const total = s.ok + s.fail;
     const rate = Math.round((s.ok / total) * 100);
-    const cls = s.streak >= 3 ? 'bad' : rate < 80 ? 'warn' : 'good';
-    el.className = `health ${cls}`;
+    // Only a source that keeps failing is worth colour; the rest is a footnote.
+    el.className = s.streak >= 3 ? 'health bad' : 'health';
     el.textContent = u.healthLine(rate, total, s.ms || 0) +
-      (s.streak >= 3 && s.lastError ? ` — ${s.lastError}` : '');
+      (s.streak >= 3 && s.lastError ? `. Last error: ${humanError(s.lastError)}` : '');
   });
+}
+
+function humanError(e) {
+  const m = String(e).match(/^timeout:(\d+)$/);
+  return m ? `no answer within ${Math.round(Number(m[1]) / 1000)} s` : String(e);
 }
 
 // ── Threat feed index ───────────────────────────────────────────────────────
@@ -339,8 +313,8 @@ async function showFeedStatus(refresh) {
 
   if (!s || !s.at) { $('feed-stat').textContent = u.feedNone; return; }
   const when = new Date(s.at).toISOString().replace('T', ' ').slice(0, 16);
-  const parts = Object.entries(s.counts || {}).map(([k, v]) => `${k} ${v}`).join(' · ');
-  $('feed-stat').textContent = u.feedStat(s.total, when) + (parts ? `  (${parts})` : '');
+  const parts = Object.entries(s.counts || {}).map(([k, v]) => `${k} ${v}`).join(', ');
+  $('feed-stat').textContent = u.feedStat(s.total, when) + (parts ? ` (${parts})` : '');
 }
 
 // ── Wiring ──────────────────────────────────────────────────────────────────
@@ -350,12 +324,8 @@ $('btn-health').addEventListener('click', async () => {
   paintHealth();
   flash((UI[settings.lang] || UI.en).cleared);
 });
-document.querySelectorAll('#seg-lang button').forEach(b => {
-  b.addEventListener('click', () => { settings.lang = b.dataset.v; save(); render(); });
-});
-document.querySelectorAll('#seg-theme button').forEach(b => {
-  b.addEventListener('click', () => { settings.theme = b.dataset.v; save(); render(); });
-});
+$('sel-lang').addEventListener('change', e => { settings.lang = e.target.value; save(); render(); });
+$('sel-theme').addEventListener('change', e => { settings.theme = e.target.value; save(); });
 $('cb-remember').addEventListener('change', e => { settings.rememberPanel = e.target.checked; save(); });
 $('cb-history').addEventListener('change',  e => { settings.historyOn     = e.target.checked; save(); });
 

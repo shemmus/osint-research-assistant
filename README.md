@@ -104,8 +104,8 @@ names them.
 ```bash
 cd test
 npm install
-node unit.js       # 40 tests — refang, IOC typing, scan patterns
-node harness.js    # 81 tests — panel, triage, graph, exports (jsdom)
+node unit.js       # 44 tests — refang, IOC typing, scan patterns
+node harness.js    # 140 tests — panel, triage, graph, exports (jsdom)
 node sources.js    # probe every keyless source
 ```
 

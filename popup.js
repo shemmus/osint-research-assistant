@@ -56,7 +56,6 @@ function esc(s) {
 function applyLang(l) {
   lang = l;
   const s = S();
-  $('tagline').textContent      = s.tagline;
   $('q').placeholder            = s.qPlaceholder;
   $('go').textContent           = s.goBtn;
   $('hist-label').textContent   = s.histLabel;

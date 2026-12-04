@@ -13,12 +13,11 @@ chrome.runtime.onInstalled.addListener(details => {
     });
   });
 
-  // First-ever install: open the settings page, which doubles as a quick-start
-  // guide ("How it works" is the first section). The toolbar popup is easy to
-  // miss right after install, so this is the one guaranteed moment to show a
-  // brand-new user what the shortcuts do.
+  // First-ever install: open the settings page in its welcome form, which
+  // leads with the four things the extension does and how to pin it. The
+  // toolbar popup is easy to miss right after install.
   if (details.reason === 'install') {
-    chrome.runtime.openOptionsPage();
+    chrome.tabs.create({ url: chrome.runtime.getURL('options.html?welcome=1') });
   }
 });
 
@@ -47,7 +46,8 @@ async function fetchT(url, opts = {}, svc = '_default') {
   try {
     return await fetch(url, { ...opts, signal: ctrl.signal });
   } catch (e) {
-    if (e.name === 'AbortError') throw new Error(`Timed out after ${ms / 1000}s.`);
+    // A code, not a sentence: the panel words it per source and per language.
+    if (e.name === 'AbortError') throw new Error(`timeout:${ms}`);
     throw e;
   } finally {
     clearTimeout(tid);
@@ -861,7 +861,7 @@ async function crtsh(query, type) {
     await new Promise(res => setTimeout(res, wait));
     r = await fetchT(url, {}, 'crtsh');
   }
-  if (!r.ok) return { error: `crt.sh is unavailable right now (HTTP ${r.status}). It throttles under load — try again in a moment.` };
+  if (!r.ok) return { error: `HTTP ${r.status}` };
   let data;
   try { data = await r.json(); } catch (_) { return { error: 'Failed to parse crt.sh response.' }; }
   if (!data?.length) return { certCount: 0, uniqueSubdomains: [] };

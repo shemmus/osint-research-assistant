@@ -136,8 +136,9 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     truthy('theme change applied to host', env.host().classList.contains('light'));
     // The in-panel language toggle is gone — language is Settings-only now,
     // and takes effect the next time a panel opens. Confirm it actually did:
-    // "Overall" only renders in Turkish as "Genel".
-    truthy('language switched to TR on next open', /Genel/.test(env.panel().querySelector('#overall').textContent));
+    // The headline only renders in Turkish as one of these.
+    truthy('language switched to TR on next open',
+      /kaynak|Temiz|Tehlikeli|Şüpheli|Bilinmiyor/.test(env.panel().querySelector('#overall').textContent));
   }
 
   // ── 4. History ───────────────────────────────────────────────────────────
@@ -750,6 +751,27 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     truthy('summary tab shows the description', /Log4j2/.test(p.querySelector('#pane-summary')?.textContent || ''));
     truthy('graph button is absent for a CVE (nothing to pivot)', !p.querySelector('#graph-btn'));
     truthy('add-to-case button is absent for a CVE (not an IOC/indicator)', !p.querySelector('#case-btn'));
+  }
+
+  // ── Source errors read as sentences and can be retried ───────────────────
+  console.log('\n[source errors]');
+  {
+    const env = makeEnv('<body><p>x</p></body>', {
+      replies: { crtsh: { error: 'timeout:30000' }, urlscan: { error: 'HTTP 503' } }
+    });
+    env.fire({ action: 'showPanel', query: 'example.com', type: 'domain' });
+    await wait(80);
+
+    const p = env.panel();
+    const crt = p.querySelector('#pane-crtsh').textContent;
+    truthy('timeout names the source and the wait', /crt\.sh did not answer within 30 seconds/.test(crt));
+    truthy('raw timeout code never reaches the page', !/timeout:30000|Timed out/.test(p.textContent));
+    truthy('5xx is explained as the source\'s problem', /URLScan\.io is having trouble on its end \(HTTP 503\)/.test(p.querySelector('#pane-urlscan').textContent));
+
+    const sentBefore = env.sent.filter(m => m.service === 'crtsh').length;
+    p.querySelector('#pane-crtsh .retry').click();
+    await wait(40);
+    eq('retry asks the source again', env.sent.filter(m => m.service === 'crtsh').length, sentBefore + 1);
   }
 
   // ── Paste-to-triage ──────────────────────────────────────────────────────

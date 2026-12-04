@@ -139,17 +139,27 @@
       scanActive: (n) => `OSINT Scan active · ${n} IOC${n !== 1 ? 's' : ''} highlighted · click any to query`,
       // v1.4
       report: 'Report', reportCopied: 'Report copied',
-      defangedFrom: (o) => `Defanged input detected — refanged from ${o}`,
+      defangedFrom: (o) => `Refanged from ${o}`,
       overall: 'Overall',
-      overallDetail: (m, n) => `${m} of ${n} services flag this`,
-      overallClean: 'No service flagged this indicator',
-      overallUnknown: 'No records found — that is not proof of safety',
+      overallWaiting: (n) => `Checking ${n} ${n === 1 ? 'source' : 'sources'}…`,
+      overallDetail: (m, n) => `${m} of ${n} sources flag it`,
+      overallClean: 'None of the sources flag it',
+      overallUnknown: 'No source has a record of it. That is not the same as safe.',
+      didYouMean: (d) => `Did you mean ${d}?`,
+      errTimeout: (s, n) => `${s} did not answer within ${n} seconds. It is usually just slow.`,
+      errHttp: (s, c) => c === 429 ? `${s} is rate-limiting requests right now (HTTP 429).`
+                       : c >= 500 ? `${s} is having trouble on its end (HTTP ${c}).`
+                       : c === 404 ? `${s} has no answer for this right now (HTTP 404).`
+                       : `${s} refused the request (HTTP ${c}).`,
+      errNetwork: (s) => `Could not reach ${s}. Check your connection, or whether a blocker is stopping it.`,
+      errShort: { timeout: 'no answer in time', network: 'unreachable', http: (c) => `HTTP ${c}` },
+      retry: 'Try again',
       cached: 'cached',
       torExit: 'Tor Exit Node', torListSize: 'Exit nodes in list',
       torYes: 'Yes — this IP is a Tor exit node',
       torNo: 'Not a known Tor exit node',
       cvss: 'CVSS', severity: 'Severity', highestCvss: 'Highest CVSS',
-      kevWarn: (n) => `${n} of these CVEs ${n === 1 ? 'is' : 'are'} in CISA's Known Exploited Vulnerabilities catalog — actively exploited in the wild`,
+      kevWarn: (n) => `${n} of these CVEs ${n === 1 ? 'is' : 'are'} on CISA's Known Exploited Vulnerabilities list, so ${n === 1 ? 'it is' : 'they are'} being exploited in the wild.`,
       // v1.6
       summary: 'Summary', keyFacts: 'Key facts', findings: 'Service findings',
       pivotHint: 'Click any underlined value to look it up',
@@ -188,7 +198,7 @@
       threatType: 'Threat type', confidence: 'Confidence', firstSeen: 'First seen',
       listedIn: 'Listed in',
       feedClean: 'Not in any threat feed. These feeds carry a few thousand current indicators, so this is not evidence the indicator is safe.',
-      feedNote: 'Feeds are downloaded once and matched on your device — lookups cost no requests.',
+      feedNote: 'Feeds are downloaded once and matched on your device, so a lookup here sends no request.',
       indexedIocs: 'Indexed indicators', updated: 'Updated',
       // graph
       graph: 'Pivot graph', graphBtn: 'Graph', fit: 'Fit to view',
@@ -273,17 +283,27 @@
       scanActive: (n) => `OSINT Tarama aktif · ${n} IOC işaretlendi · tıklayarak sorgulayın`,
       // v1.4
       report: 'Rapor', reportCopied: 'Rapor kopyalandı',
-      defangedFrom: (o) => `Zararsızlaştırılmış girdi — ${o} çözümlendi`,
+      defangedFrom: (o) => `${o} girdisinden düzeltildi`,
       overall: 'Genel',
-      overallDetail: (m, n) => `${n} servisten ${m} tanesi işaretledi`,
-      overallClean: 'Hiçbir servis bu göstergeyi işaretlemedi',
-      overallUnknown: 'Kayıt bulunamadı — bu güvenli olduğu anlamına gelmez',
+      overallWaiting: (n) => `${n} kaynak sorgulanıyor…`,
+      overallDetail: (m, n) => `${n} kaynaktan ${m} tanesi işaretledi`,
+      overallClean: 'Hiçbir kaynak işaretlemedi',
+      overallUnknown: 'Hiçbir kaynakta kaydı yok. Bu, güvenli olduğu anlamına gelmez.',
+      didYouMean: (d) => `Bunu mu demek istediniz: ${d}?`,
+      errTimeout: (s, n) => `${s} ${n} saniye içinde yanıt vermedi. Genelde sadece yavaştır.`,
+      errHttp: (s, c) => c === 429 ? `${s} şu an istekleri sınırlıyor (HTTP 429).`
+                       : c >= 500 ? `${s} kendi tarafında sorun yaşıyor (HTTP ${c}).`
+                       : c === 404 ? `${s} şu an bunun için yanıt vermiyor (HTTP 404).`
+                       : `${s} isteği reddetti (HTTP ${c}).`,
+      errNetwork: (s) => `${s} adresine ulaşılamadı. Bağlantınızı ya da bir engelleyicinin isteği durdurup durdurmadığını kontrol edin.`,
+      errShort: { timeout: 'zamanında yanıt yok', network: 'ulaşılamıyor', http: (c) => `HTTP ${c}` },
+      retry: 'Tekrar dene',
       cached: 'önbellek',
       torExit: 'Tor Çıkış Nodu', torListSize: 'Listedeki çıkış nodu',
       torYes: 'Evet — bu IP bir Tor çıkış nodu',
       torNo: 'Bilinen bir Tor çıkış nodu değil',
       cvss: 'CVSS', severity: 'Önem', highestCvss: 'En yüksek CVSS',
-      kevWarn: (n) => `Bu CVE'lerden ${n} tanesi CISA'nın Bilinen Sömürülen Zafiyetler kataloğunda — vahşi doğada aktif olarak sömürülüyor`,
+      kevWarn: (n) => `Bu CVE'lerden ${n} tanesi CISA'nın Bilinen Sömürülen Zafiyetler listesinde, yani şu anda aktif olarak istismar ediliyor.`,
       // v1.6
       summary: 'Özet', keyFacts: 'Öne çıkanlar', findings: 'Servis bulguları',
       pivotHint: 'Altı çizili değere tıklayarak sorgulayın',
@@ -322,7 +342,7 @@
       threatType: 'Tehdit tipi', confidence: 'Güven', firstSeen: 'İlk görülme',
       listedIn: 'Kayıtlı olduğu liste',
       feedClean: 'Hiçbir tehdit feed\'inde yok. Bu feed\'ler birkaç bin güncel gösterge içerir, dolayısıyla bu güvenli olduğunun kanıtı değildir.',
-      feedNote: 'Feed\'ler bir kez indirilip cihazınızda eşleştirilir — sorgular istek harcamaz.',
+      feedNote: 'Feed\'ler bir kez indirilip cihazınızda eşleştirilir, bu yüzden buradaki sorgu hiçbir istek göndermez.',
       indexedIocs: 'İndekslenen gösterge', updated: 'Güncellendi',
       // graph
       graph: 'Pivot grafiği', graphBtn: 'Grafik', fit: 'Ekrana sığdır',
@@ -465,23 +485,10 @@
       cursor: move; user-select: none; flex-shrink: 0;
       border-bottom: 1px solid var(--hair2);
     }
-    #logo {
-      font-size: 10px; font-weight: 600; letter-spacing: .16em;
-      color: var(--text2); text-transform: uppercase;
-    }
+    #logo { font-size: 12px; font-weight: 600; color: var(--text2); }
     #htitle { display: none; }
 
-    .type-pill {
-      margin-left: auto;
-      font-size: 9px; font-weight: 600; letter-spacing: .1em;
-      padding: 2px 7px; border-radius: 4px; text-transform: uppercase;
-      background: var(--surface2); color: var(--text2);
-      border: 1px solid var(--hair);
-    }
-    .pill-ip, .pill-ipv6, .pill-md5, .pill-sha1, .pill-sha256,
-    .pill-domain, .pill-url, .pill-email, .pill-cve, .pill-unknown {
-      background: var(--surface2); color: var(--text2); border-color: var(--hair);
-    }
+    .type-pill { margin-left: auto; font-size: 11.5px; color: var(--text3); }
 
     .hbtn {
       background: none; border: none; cursor: pointer;
@@ -520,57 +527,30 @@
     #graph-btn:focus-visible, #case-btn:focus-visible {
       outline: 1px solid var(--accent); outline-offset: 1px;
     }
-    /* Graph is a distinct feature (a whole pivot view), not a text action like
-       copy/report/case — give it a filled chip + icon so it reads as its own
-       affordance instead of blending into the row. */
-    #graph-btn {
-      display: inline-flex; align-items: center; gap: 5px;
-      color: var(--accent);
-      background: var(--accent-d);
-      border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-    }
-    #graph-btn:hover {
-      background: var(--accent-d);
-      border-color: var(--accent);
-      color: var(--accent);
-    }
+    /* Graph opens a whole view rather than acting on the text, so it gets the
+       accent colour and an icon; no fill, so it does not shout. */
+    #graph-btn { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
+    #graph-btn:hover { color: var(--accent); }
     #graph-btn svg { flex-shrink: 0; display: block; }
 
     /* ── Defang note ─────────────────────────────────────────────────────── */
     .defang-note {
-      margin: 0 14px 12px;
-      padding: 7px 10px; border-radius: var(--r-s);
-      background: var(--accent-d);
-      color: var(--accent); font-size: 10.5px;
-      font-family: var(--mono); flex-shrink: 0;
-      word-break: break-all; line-height: 1.45;
+      margin: -6px 14px 10px;
+      color: var(--text3); font-size: 11px;
+      flex-shrink: 0; word-break: break-all; line-height: 1.45;
     }
 
-    /* ── Overall verdict — the headline answer ───────────────────────────── */
+    /* ── Overall verdict: the headline answer, set as text ────────────────── */
     .overall {
-      display: flex; align-items: center; gap: 10px;
-      margin: 0 14px 13px; padding: 11px 13px;
-      border-radius: var(--r-s);
-      background: var(--surface); border: 1px solid var(--hair);
-      font-size: 12px; flex-shrink: 0;
+      display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+      padding: 0 14px 12px; flex-shrink: 0;
     }
     .overall:empty { display: none; }
-    .overall-dot {
-      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
-      background: var(--text3);
-      box-shadow: 0 0 0 3px transparent;
-    }
-    .overall-label { font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
-    .overall-detail { color: var(--text2); font-size: 11px; margin-left: auto; text-align: right; }
-
-    .overall.clean      { background: var(--clean-bg); border-color: color-mix(in srgb, var(--clean) 26%, transparent); }
-    .overall.clean      .overall-dot { background: var(--clean); box-shadow: 0 0 0 3px color-mix(in srgb, var(--clean) 16%, transparent); }
+    .overall-label { font-weight: 600; font-size: 15px; letter-spacing: -.01em; color: var(--text); }
+    .overall-detail { color: var(--text2); font-size: 12px; }
+    .overall.waiting    .overall-label { font-size: 12px; font-weight: 400; color: var(--text3); }
     .overall.clean      .overall-label { color: var(--clean); }
-    .overall.suspicious { background: var(--susp-bg);  border-color: color-mix(in srgb, var(--susp) 26%, transparent); }
-    .overall.suspicious .overall-dot { background: var(--susp); box-shadow: 0 0 0 3px color-mix(in srgb, var(--susp) 16%, transparent); }
     .overall.suspicious .overall-label { color: var(--susp); }
-    .overall.malicious  { background: var(--mal-bg);   border-color: color-mix(in srgb, var(--mal) 26%, transparent); }
-    .overall.malicious  .overall-dot { background: var(--mal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mal) 16%, transparent); }
     .overall.malicious  .overall-label { color: var(--mal); }
     .overall.unknown    .overall-label { color: var(--text2); }
 
@@ -635,10 +615,7 @@
     .verdict { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; }
     .verdict-bar { display: none; }
     .verdict-body { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; }
-    .verdict-label {
-      font-size: 11px; font-weight: 600;
-      letter-spacing: .09em; text-transform: uppercase;
-    }
+    .verdict-label { font-size: 13px; font-weight: 600; }
     .verdict.clean      .verdict-label { color: var(--clean); }
     .verdict.malicious  .verdict-label { color: var(--mal); }
     .verdict.suspicious .verdict-label { color: var(--susp); }
@@ -665,35 +642,16 @@
 
     /* ── Section label ───────────────────────────────────────────────────── */
     .section {
-      font-size: 9px; font-weight: 600; letter-spacing: .15em;
-      text-transform: uppercase; color: var(--text3);
-      margin: 18px 0 9px; padding-bottom: 7px;
-      border-bottom: 1px solid var(--hair2);
+      font-size: 11.5px; font-weight: 600; color: var(--text2);
+      margin: 18px 0 6px;
     }
     .pane > .section:first-child { margin-top: 0; }
 
-    /* ── Tags ────────────────────────────────────────────────────────────── */
-    .tags { display: flex; flex-wrap: wrap; gap: 4px; }
-    .tag {
-      font-size: 10.5px; padding: 3px 7px; border-radius: 5px;
-      background: var(--surface2); color: var(--text2);
-      border: 1px solid var(--hair); font-family: var(--mono);
-      letter-spacing: -.01em;
-    }
-    .tag.red    { background: var(--mal-bg);   color: var(--mal);   border-color: color-mix(in srgb, var(--mal) 22%, transparent); }
-    .tag.yellow { background: var(--susp-bg);  color: var(--susp);  border-color: color-mix(in srgb, var(--susp) 22%, transparent); }
-    .tag.green  { background: var(--clean-bg); color: var(--clean); border-color: color-mix(in srgb, var(--clean) 22%, transparent); }
-    .tag.blue   { background: var(--accent-d); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
-
-    /* ── Ports ───────────────────────────────────────────────────────────── */
-    .ports { display: flex; flex-wrap: wrap; gap: 4px; }
-    .port {
-      font-family: var(--mono); font-size: 10.5px;
-      font-variant-numeric: tabular-nums;
-      padding: 3px 7px; border-radius: 5px;
-      background: var(--surface2); color: var(--text2);
-      border: 1px solid var(--hair);
-    }
+    /* ── Lists: plain text runs, no chips ─────────────────────────────────── */
+    .tags { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; line-height: 1.6; }
+    .tag  { color: var(--text); word-break: break-word; }
+    .tags.mono .tag { font-family: var(--mono); font-size: 11.5px; letter-spacing: -.01em; }
+    .tags.lines { flex-direction: column; gap: 2px; }
 
     /* ── Subdomains ──────────────────────────────────────────────────────── */
     .subdomain-list {
@@ -705,75 +663,52 @@
     .subdomain-list::-webkit-scrollbar-thumb { background: var(--raise); border-radius: 3px; }
     .sub {
       font-family: var(--mono); font-size: 11px; color: var(--text2);
-      padding: 4px 7px; border-radius: 4px;
+      padding: 2px 0; align-self: flex-start;
     }
-    .sub:nth-child(odd) { background: var(--surface); }
 
     /* ── DNS ─────────────────────────────────────────────────────────────── */
     .dns-group { margin-bottom: 12px; }
-    .dns-type {
-      font-size: 9px; font-weight: 600; letter-spacing: .15em;
-      color: var(--text3); text-transform: uppercase; margin-bottom: 5px;
-    }
+    .dns-type { font-size: 11.5px; font-weight: 600; color: var(--text2); margin-bottom: 3px; }
     .dns-val {
       font-family: var(--mono); font-size: 11px; color: var(--text);
-      padding: 5px 8px; border-radius: 5px;
-      background: var(--surface); margin-bottom: 2px;
-      word-break: break-all; line-height: 1.45;
+      padding: 2px 0; word-break: break-all; line-height: 1.45;
+      width: fit-content; max-width: 100%;
     }
 
-    /* ── Cards (certs, scans) ────────────────────────────────────────────── */
-    .cert-card {
-      background: var(--surface); border: 1px solid var(--hair);
-      border-radius: var(--r-s); padding: 9px 11px; margin-bottom: 5px;
-    }
+    /* ── Entries (certs, scans, CVEs, reports): flat, hairline-separated ──── */
+    .cert-card, .cve-card { padding: 7px 0; }
+    .cert-card + .cert-card, .cve-card + .cve-card { border-top: 1px solid var(--hair2); }
     .cert-cn {
-      font-size: 11.5px; color: var(--text); margin-bottom: 5px;
+      font-size: 11.5px; color: var(--text); margin-bottom: 3px;
       font-family: var(--mono); word-break: break-all; line-height: 1.4;
     }
     .cert-meta {
-      font-size: 10.5px; color: var(--text3);
-      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+      font-size: 11px; color: var(--text3);
+      display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
     }
-
-    /* ── CVE cards ───────────────────────────────────────────────────────── */
-    .cve-card {
-      background: var(--surface); border: 1px solid var(--hair);
-      border-radius: var(--r-s); padding: 9px 11px; margin-bottom: 5px;
-    }
-    .cve-card.sev-critical { border-color: color-mix(in srgb, var(--mal) 34%, transparent); }
-    .cve-card.sev-high     { border-color: color-mix(in srgb, var(--susp) 30%, transparent); }
-    .cve-head { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; flex-wrap: wrap; }
+    .cve-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 3px; flex-wrap: wrap; }
     .cve-id {
-      font-family: var(--mono); font-size: 11px; color: var(--text);
+      font-family: var(--mono); font-size: 11.5px; color: var(--text);
       font-weight: 500; font-variant-numeric: tabular-nums;
     }
     .cve-score {
-      font-family: var(--mono); font-size: 9.5px; font-weight: 600;
-      padding: 2px 6px; border-radius: 4px;
-      background: var(--surface2); border: 1px solid var(--hair); color: var(--text2);
+      font-family: var(--mono); font-size: 11px; color: var(--text3);
       font-variant-numeric: tabular-nums;
     }
-    .cve-card.sev-critical .cve-score { color: var(--mal);  border-color: color-mix(in srgb, var(--mal) 30%, transparent); }
-    .cve-card.sev-high     .cve-score { color: var(--susp); border-color: color-mix(in srgb, var(--susp) 30%, transparent); }
-    .cve-score.kev {
-      background: var(--mal); color: #0a0b0d; border-color: var(--mal);
-      letter-spacing: .06em;
-    }
-    .cve-card.sev-critical .cve-score.kev { color: #0a0b0d; }
-    :host(.light) .cve-score.kev { color: #fff; }
-    :host(.light) .cve-card.sev-critical .cve-score.kev { color: #fff; }
-    .cve-summary { font-size: 11px; color: var(--text2); line-height: 1.5; }
+    .cve-card.sev-critical .cve-score { color: var(--mal); }
+    .cve-card.sev-high     .cve-score { color: var(--susp); }
+    .cve-score.kev { color: var(--mal); font-weight: 600; }
+    .cve-summary { font-size: 11.5px; color: var(--text2); line-height: 1.5; }
+    .cve-card .row { padding: 2px 0; }
+    .cve-card .row-key { min-width: 96px; }
+    .cve-id.prose { font-family: var(--font); font-size: 12.5px; letter-spacing: 0; }
 
     /* ── External link ───────────────────────────────────────────────────── */
     .ext-link {
-      display: inline-flex; align-items: center; gap: 5px;
-      color: var(--text2); text-decoration: none;
-      font-size: 11px; font-weight: 500; margin-top: 16px;
-      padding: 6px 11px; border-radius: var(--r-s);
-      border: 1px solid var(--hair); transition: all .14s;
+      display: inline-block; margin-top: 16px;
+      color: var(--accent); text-decoration: none; font-size: 12px;
     }
-    .ext-link:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+    .ext-link:hover { text-decoration: underline; }
     .ext-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 
     /* ── States ──────────────────────────────────────────────────────────── */
@@ -793,27 +728,20 @@
     .spinner span:nth-child(2) { animation-delay: .15s; }
     .spinner span:nth-child(3) { animation-delay: .3s; }
 
-    .msg {
-      padding: 11px 13px; border-radius: var(--r-s);
-      font-size: 12px; line-height: 1.55;
-      border: 1px solid var(--hair); background: var(--surface); color: var(--text2);
+    .msg { font-size: 12px; line-height: 1.55; color: var(--text2); }
+    .msg + .msg, .verdict + .msg { margin-top: 6px; }
+    .msg.error { color: var(--text2); }
+    .err-actions { margin-top: 8px; }
+    .retry {
+      font-family: var(--font); font-size: 12px; color: var(--accent);
+      background: none; border: none; padding: 0; cursor: pointer;
     }
-    .msg.error { background: var(--mal-bg);   color: var(--mal);   border-color: color-mix(in srgb, var(--mal) 24%, transparent); }
-    .msg.info  { background: var(--clean-bg); color: var(--clean); border-color: color-mix(in srgb, var(--clean) 24%, transparent); }
+    .retry:hover { text-decoration: underline; }
+    .retry:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
 
-    /* ── Warning banner ──────────────────────────────────────────────────── */
-    .warn-banner {
-      display: flex; align-items: flex-start; gap: 8px;
-      padding: 9px 11px; border-radius: var(--r-s);
-      background: var(--susp-bg);
-      border: 1px solid color-mix(in srgb, var(--susp) 24%, transparent);
-      color: var(--susp); font-size: 11px; font-weight: 500;
-      margin-bottom: 12px; line-height: 1.45;
-    }
-    .warn-dot {
-      width: 5px; height: 5px; border-radius: 50%;
-      background: var(--susp); flex-shrink: 0; margin-top: 5px;
-    }
+    /* Warnings: a coloured sentence, not a coloured box. */
+    .warn-banner { font-size: 12px; line-height: 1.5; color: var(--susp); margin-bottom: 12px; }
+    .warn-banner.mal { color: var(--mal); }
 
     /* ── Pivot targets ───────────────────────────────────────────────────── */
     .pv {
@@ -822,14 +750,8 @@
       transition: color .13s, border-color .13s, background .13s;
     }
     .pv:hover { color: var(--accent); border-bottom-color: var(--accent); }
-    .tag.pv:hover, .sub.pv:hover { background: var(--accent-d); border-bottom-style: dashed; }
-    .dns-val.pv:hover { background: var(--accent-d); }
 
-    .pivot-hint {
-      margin-top: 16px; padding-top: 11px;
-      border-top: 1px solid var(--hair2);
-      font-size: 10.5px; color: var(--text3);
-    }
+    .pivot-hint { margin-top: 16px; font-size: 11px; color: var(--text3); }
 
     /* ── Summary findings ────────────────────────────────────────────────── */
     .tab-summary { font-weight: 600; }
@@ -845,10 +767,7 @@
     .finding .chip-dot { align-self: center; }
 
     /* ── Cached badge ────────────────────────────────────────────────────── */
-    .cached-badge {
-      font-size: 9px; letter-spacing: .12em; text-transform: uppercase;
-      color: var(--text3); font-family: var(--mono);
-    }
+    .cached-badge { font-size: 11px; color: var(--text3); }
 
     /* ── Resize ──────────────────────────────────────────────────────────── */
     #resize { position: absolute; bottom: 0; left: 0; right: 0; height: 6px; cursor: ns-resize; }
@@ -872,11 +791,12 @@
     return `<span class="pv" data-pv="${esc(v)}" data-pvt="${esc(type)}">${esc(v)}</span>`;
   }
 
-  function pvList(arr, type, cls = '') {
+  // Clickable values, laid out as a plain run of text.
+  function pvList(arr, type) {
     if (!arr?.length) return '';
-    return `<div class="tags">${arr.map(v => {
+    return `<div class="tags mono">${arr.map(v => {
       const s = String(v).replace(/\.$/, '');
-      return `<span class="tag ${cls} pv" data-pv="${esc(s)}" data-pvt="${esc(type)}">${esc(s)}</span>`;
+      return `<span class="tag pv" data-pv="${esc(s)}" data-pvt="${esc(type)}">${esc(s)}</span>`;
     }).join('')}</div>`;
   }
 
@@ -892,9 +812,10 @@
     return `<div class="row"><span class="row-key">${label}</span><span class="row-val ${cls}">${v}</span></div>`;
   }
   function section(label) { return `<div class="section">${label}</div>`; }
-  function tagList(arr, cls = '') {
+  // `layout`: '' for words, 'mono' for identifiers, 'lines' for one per line.
+  function tagList(arr, layout = '') {
     if (!arr?.length) return '';
-    return `<div class="tags">${arr.map(v => `<span class="tag ${cls}">${esc(v)}</span>`).join('')}</div>`;
+    return `<div class="tags ${layout}">${arr.map(v => `<span class="tag">${esc(v)}</span>`).join('')}</div>`;
   }
   function verdict(cls, label, detail = '') {
     return `<div class="verdict ${cls}">
@@ -909,6 +830,31 @@
     return `<a href="${esc(href)}" target="_blank" class="ext-link">↗ ${esc(label)}</a>`;
   }
   function msg(text, type = 'neutral') { return `<div class="msg ${type}">${esc(text)}</div>`; }
+
+  // Turns a transport failure into a sentence a person would write. The
+  // background reports timeouts as `timeout:<ms>` and bare HTTP failures as
+  // `HTTP <code>`; anything else is already a sentence from the source itself.
+  function describeError(label, err) {
+    const e = String(err || '');
+    const short = t('errShort');
+    let m;
+    if ((m = e.match(/^timeout:(\d+)$/))) {
+      return { long: t('errTimeout', label, Math.round(Number(m[1]) / 1000)), short: short.timeout };
+    }
+    if ((m = e.match(/^(?:CIRCL )?HTTP (\d{3})$/))) {
+      const c = Number(m[1]);
+      return { long: t('errHttp', label, c), short: short.http(c) };
+    }
+    if (/failed to fetch|networkerror|load failed|net::/i.test(e)) {
+      return { long: t('errNetwork', label), short: short.network };
+    }
+    return { long: e, short: e };
+  }
+
+  function errorEl(svc, err) {
+    return `<div class="msg">${esc(describeError(svc.label, err).long)}</div>` +
+      `<div class="err-actions"><button class="retry" type="button" data-retry="${esc(svc.id)}">${esc(t('retry'))}</button></div>`;
+  }
   function loadingEl(name) {
     return `<div class="loading"><div class="spinner"><span></span><span></span><span></span></div><span>${t('loading', name)}</span></div>`;
   }
@@ -928,7 +874,7 @@
       ${row(t('hostname'), d.hostname ? pv(d.hostname, 'domain') : null, 'mono', true)}
       ${row(t('timezone'), d.timezone)}
       ${row(t('coordinates'), d.lat && d.lon ? `${d.lat}, ${d.lon}` : null)}
-      ${d.flags?.length ? section(t('flags')) + tagList(d.flags, 'yellow') : ''}
+      ${d.flags?.length ? section(t('flags')) + tagList(d.flags) : ''}
     `;
   }
 
@@ -941,16 +887,14 @@
       ? `${d.vulns.length} CVE${d.maxScore != null ? ` · ${t('highestCvss')} ${d.maxScore}` : ''}`
       : '';
     const kevBanner = d.kevCount
-      ? `<div class="warn-banner" style="background:#2a1218;border-color:#ef444428;color:var(--danger)">
-           <div class="warn-dot" style="background:var(--danger)"></div>${esc(t('kevWarn', d.kevCount))}
-         </div>`
+      ? `<div class="warn-banner mal">${esc(t('kevWarn', d.kevCount))}</div>`
       : '';
     const detailed = (d.cveDetails || []).filter(c => c.score != null || c.summary);
     const plainIds = (d.vulns || []).filter(v => !detailed.some(c => c.id === v));
     return `
       ${verdict(d.verdict, vl, vDetail)}
       ${kevBanner}
-      ${d.ports?.length ? section(`${t('openPorts')} (${d.ports.length})`) + `<div class="ports">${d.ports.map(p => `<span class="port">${esc(p)}</span>`).join('')}</div>` : ''}
+      ${d.ports?.length ? section(`${t('openPorts')} (${d.ports.length})`) + tagList(d.ports, 'mono') : ''}
       ${d.vulns?.length ? section(`${t('cves')} (${d.vulns.length})`) : ''}
       ${detailed.map(c => {
         const sev = c.kev ? 'critical'
@@ -966,10 +910,10 @@
           ${c.summary ? `<div class="cve-summary">${esc(c.summary)}</div>` : ''}
         </div>`;
       }).join('')}
-      ${plainIds.length ? tagList(plainIds, 'red') : ''}
-      ${d.cpes?.length ? section(t('cpes')) + tagList(d.cpes) : ''}
-      ${d.tags?.length ? section(t('tags')) + tagList(d.tags, 'blue') : ''}
-      ${d.hostnames?.length ? section(t('hostnames')) + pvList(d.hostnames, 'domain', 'green') : ''}
+      ${plainIds.length ? tagList(plainIds, 'mono') : ''}
+      ${d.cpes?.length ? section(t('cpes')) + tagList(d.cpes, 'lines mono') : ''}
+      ${d.tags?.length ? section(t('tags')) + tagList(d.tags) : ''}
+      ${d.hostnames?.length ? section(t('hostnames')) + pvList(d.hostnames, 'domain') : ''}
     `;
   }
 
@@ -1018,14 +962,14 @@
     if (d.error) return msg(d.error, 'error');
     if (d.domainName) {
       return `
-        ${d.ageWarning ? `<div class="warn-banner"><div class="warn-dot"></div>${t('newDomain')}</div>` : ''}
+        ${d.ageWarning ? `<div class="warn-banner">${esc(t('newDomain'))}</div>` : ''}
         ${row(t('domainName'), d.domainName, 'mono')}
         ${row(t('registered'), d.registered)}
         ${row(t('expires'), d.expires)}
         ${row(t('lastChanged'), d.lastChanged)}
         ${row(t('registrar'), d.registrar)}
-        ${d.nameservers?.length ? section(t('nameservers')) + pvList(d.nameservers, 'domain', 'green') : ''}
-        ${d.status?.length ? section(t('status')) + tagList(d.status, 'blue') : ''}
+        ${d.nameservers?.length ? section(t('nameservers')) + pvList(d.nameservers, 'domain') : ''}
+        ${d.status?.length ? section(t('status')) + tagList(d.status, 'lines') : ''}
         ${d.link ? extLink(d.link, 'RDAP') : ''}
       `;
     }
@@ -1126,7 +1070,7 @@
       : `<span style="color:var(--text2)">${t('no')}</span>`;
     return `
       ${verdict(d.verdict, vl)}
-      ${d.didYouMean ? `<div class="warn-banner"><div class="warn-dot"></div>Did you mean: <strong>${esc(d.didYouMean)}</strong>?</div>` : ''}
+      ${d.didYouMean ? `<div class="warn-banner">${esc(t('didYouMean', d.didYouMean))}</div>` : ''}
       ${row('Domain', d.domain, 'mono')}
       ${row(t('domainAge'), d.domainAge)}
       ${row('MX Records', d.mx ? t('yes') : `<span style="color:var(--danger)">${t('no')}</span>`, '', true)}
@@ -1236,7 +1180,7 @@
       if (d?.records) {
         const a = [...(d.records.A || []), ...(d.records.AAAA || [])];
         if (a.length) facts.push(['A / AAAA', a.slice(0, 4).map(x => pv(x, x.includes(':') ? 'ipv6' : 'ip')).join(' '), true]);
-        if (d.records.MX?.length) facts.push(['MX', d.records.MX.length + ' records']);
+        if (d.records.MX?.length) facts.push(['MX', d.records.MX.map(x => String(x).split(/\s+/).pop().replace(/\.$/, '')).slice(0, 3).join(', ')]);
       }
       if (c?.certCount) facts.push([t('certs'), `${c.certCount} · ${c.uniqueSubdomains?.length || 0} subdomains`]);
       if (u && u.total) facts.push([t('scans'), `${u.total} scans${u.maliciousCount ? ` · ${u.maliciousCount} malicious` : ''}`]);
@@ -1276,7 +1220,7 @@
       const r = R[s.id];
       if (!r) return { s, cls: 'pending', txt: t('pending') };
       if (r._na) return null;
-      if (r.error) return { s, cls: 'error', txt: r.error };
+      if (r.error) return { s, cls: 'error', txt: describeError(s.label, r.error).short };
       return { s, cls: r.verdict || 'unknown', txt: summarize(s.id, r).replace(/\*\*/g, '') };
     }).filter(Boolean);
 
@@ -1325,8 +1269,8 @@
       ${d.hits.map(h => `
         <div class="cve-card sev-critical">
           <div class="cve-head">
-            <span class="cve-id">${esc(h.src)}</span>
-            ${h.confidence ? `<span class="cve-score">${esc(h.confidence)}%</span>` : ''}
+            <span class="cve-id prose">${esc(h.src)}</span>
+            ${h.confidence ? `<span class="cve-score">${esc(t('confidence').toLowerCase())} ${esc(h.confidence)}%</span>` : ''}
           </div>
           ${h.malware ? `<div class="row"><span class="row-key">${esc(t('malwareFamily'))}</span><span class="row-val">${esc(h.malware)}</span></div>` : ''}
           ${h.threat  ? `<div class="row"><span class="row-key">${esc(t('threatType'))}</span><span class="row-val mono">${esc(h.threat)}</span></div>` : ''}
@@ -1341,19 +1285,19 @@
     if (d.error) return msg(d.error, 'error');
     if (d.whitelisted && !d.pulseCount) {
       return verdict('clean', t('verdict').clean) + msg(t('otxClean'), 'info') +
-             (d.validation?.length ? section(t('sourceDb')) + tagList(d.validation, 'green') : '');
+             (d.validation?.length ? section(t('sourceDb')) + tagList(d.validation) : '');
     }
     if (!d.pulseCount) return msg(t('otxNone'), 'neutral');
     const vl = t('verdict')[d.verdict] || d.verdict;
     return `
       ${verdict(d.verdict, vl, `${d.pulseCount} ${t('pulses').toLowerCase()}`)}
-      ${d.families?.length ? section(t('malwareFamily')) + tagList(d.families, 'red') : ''}
-      ${d.attack?.length ? section(t('attack')) + tagList(d.attack, 'yellow') : ''}
+      ${d.families?.length ? section(t('malwareFamily')) + tagList(d.families) : ''}
+      ${d.attack?.length ? section(t('attack')) + tagList(d.attack, 'mono') : ''}
       ${section(t('pulses'))}
       ${d.pulses.map(p => `
         <div class="cve-card">
           <div class="cve-head">
-            <span class="cve-id">${esc(p.name)}</span>
+            <span class="cve-id prose">${esc(p.name)}</span>
             ${p.created ? `<span class="cve-score">${esc(p.created)}</span>` : ''}
           </div>
           ${p.adversary ? `<div class="row"><span class="row-key">${esc(t('adversary'))}</span><span class="row-val">${esc(p.adversary)}</span></div>` : ''}
@@ -1390,7 +1334,7 @@
       ${row(t('reputation'), d.reputation !== undefined ? String(d.reputation) : null)}
       ${row(t('fileName2'), d.names?.length ? d.names.join(', ') : null, 'mono')}
       ${row(t('type'), d.typeDesc)}
-      ${d.engines?.length ? section(t('engines')) + tagList(d.engines, 'red') : ''}
+      ${d.engines?.length ? section(t('engines')) + tagList(d.engines, 'lines') : ''}
       ${d.link ? extLink(d.link, 'VirusTotal') : ''}
     `;
   }
@@ -1407,13 +1351,13 @@
       ${row(t('isp'), d.isp)}
       ${row('OS', d.os)}
       ${row(t('lastSeen'), d.lastUpdate)}
-      ${d.ports?.length ? section(`${t('openPorts')} (${d.ports.length})`) + `<div class="ports">${d.ports.map(p => `<span class="port">${esc(p)}</span>`).join('')}</div>` : ''}
+      ${d.ports?.length ? section(`${t('openPorts')} (${d.ports.length})`) + tagList(d.ports, 'mono') : ''}
       ${d.services?.length ? section(t('services2')) + d.services.map(s => `
         <div class="row"><span class="row-key mono">${esc(s.port)}/${esc(s.transport || 'tcp')}</span>
         <span class="row-val">${esc([s.product, s.version].filter(Boolean).join(' ') || '—')}</span></div>`).join('') : ''}
-      ${d.vulns?.length ? section(t('cves')) + tagList(d.vulns, 'red') : ''}
-      ${d.tags?.length ? section(t('tags')) + tagList(d.tags, 'blue') : ''}
-      ${d.hostnames?.length ? section(t('hostnames')) + pvList(d.hostnames, 'domain', 'green') : ''}
+      ${d.vulns?.length ? section(t('cves')) + tagList(d.vulns, 'mono') : ''}
+      ${d.tags?.length ? section(t('tags')) + tagList(d.tags) : ''}
+      ${d.hostnames?.length ? section(t('hostnames')) + pvList(d.hostnames, 'domain') : ''}
       ${d.link ? extLink(d.link, 'Shodan') : ''}
     `;
   }
@@ -1468,19 +1412,15 @@
   function paintOverall(wrap, type) {
     const el = wrap.querySelector('#overall');
     if (!el) return;
+    const total = activeServices(type).length;
     const a = aggregate();
+    const done = Object.keys(state.results).length >= total;
     if (!a) {
-      // Nothing to aggregate yet. Once every dispatched service has actually
-      // reported and there is still no verdict, stop saying "waiting" — that
-      // would imply something is still in flight when nothing is.
-      const done = Object.keys(state.results).length >= activeServices(type).length;
-      if (done) {
-        el.className = 'overall unknown';
-        el.innerHTML =
-          `<span class="overall-dot"></span>` +
-          `<span class="overall-label">${esc(t('overall'))}</span>` +
-          `<span class="overall-detail">${esc(t('overallUnknown'))}</span>`;
-      }
+      el.className = done ? 'overall unknown' : 'overall waiting';
+      el.innerHTML = done
+        ? `<span class="overall-label">${esc(t('verdict').unknown)}</span>` +
+          `<span class="overall-detail">${esc(t('overallUnknown'))}</span>`
+        : `<span class="overall-label">${esc(t('overallWaiting', total - Object.keys(state.results).length))}</span>`;
       return;
     }
     el.className = `overall ${a.verdict}`;
@@ -1488,14 +1428,13 @@
                  : a.verdict === 'unknown' ? t('overallUnknown')
                  : t('overallClean');
     el.innerHTML =
-      `<span class="overall-dot"></span>` +
-      `<span class="overall-label">${esc(t('overall'))}: ${esc(t('verdict')[a.verdict] || a.verdict)}</span>` +
+      `<span class="overall-label">${esc(t('verdict')[a.verdict] || a.verdict)}</span>` +
       `<span class="overall-detail">${esc(detail)}</span>`;
   }
 
   // ── Markdown report ───────────────────────────────────────────────────────
   function summarize(id, r) {
-    if (r.error) return `error: ${r.error}`;
+    if (r.error) return `error: ${describeError(id, r.error).short}`;
     const bits = [];
     if (r.verdict) bits.push(t('verdict')[r.verdict] || r.verdict);
     switch (id) {
@@ -2768,9 +2707,8 @@
       <div style="padding:12px 14px 10px">
         <input id="cname" type="text" placeholder="${esc(t('caseNamePh'))}" value="${esc(c.name || '')}">
       </div>
-      <div class="overall unknown" style="margin:0 14px 12px">
-        <span class="overall-dot"></span>
-        <span class="overall-label">${esc(t('caseCount', c.items.length))}</span>
+      <div class="overall unknown">
+        <span class="overall-detail">${esc(t('caseCount', c.items.length))}</span>
       </div>
       <div id="content">
         ${c.items.length ? c.items.slice().reverse().map((i, n) => `
@@ -3274,10 +3212,8 @@
         <button id="copy-btn">${esc(t('copy'))}</button>
       </div>
       ${state.defanged ? `<div class="defang-note">${esc(t('defangedFrom', state.original))}</div>` : ''}
-      <div id="overall" class="overall unknown">
-        <span class="overall-dot"></span>
-        <span class="overall-label">${esc(t('overall'))}</span>
-        <span class="overall-detail">${esc(t('waiting'))}</span>
+      <div id="overall" class="overall waiting">
+        <span class="overall-label">${esc(t('overallWaiting', services.length))}</span>
       </div>
       <div id="body">
         <div id="tabs">
@@ -3345,6 +3281,21 @@
     // Any underlined value in a result starts a fresh lookup — this is what
     // turns the panel from a readout into something you can investigate with.
     wrap.querySelector('#content').addEventListener('click', (e) => {
+      const rb = e.target.closest('.retry');
+      if (rb) {
+        const svc = services.find(s => s.id === rb.dataset.retry);
+        if (!svc) return;
+        delete state.results[svc.id];
+        const pane = wrap.querySelector(`#pane-${svc.id}`);
+        if (pane) pane.innerHTML = loadingEl(svc.label);
+        const tdot = wrap.querySelector(`#tdot-${svc.id}`);
+        if (tdot) tdot.className = 'chip-dot pending';
+        const tl = wrap.querySelector(`#tlabel-${svc.id}`);
+        if (tl) tl.classList.add('loading');
+        paintOverall(wrap, type);
+        fetchService(wrap, svc, query, type);
+        return;
+      }
       const p = e.target.closest('.pv');
       if (!p || !p.dataset.pv) return;
       e.preventDefault();
@@ -3396,7 +3347,7 @@
     const tdot = wrap.querySelector(`#tdot-${svc.id}`);
     const tlabel = wrap.querySelector(`#tlabel-${svc.id}`);
     if (pane) {
-      pane.innerHTML = svc.render(result, type) +
+      pane.innerHTML = (result.error ? errorEl(svc, result.error) : svc.render(result, type)) +
         (result._cached ? `<div style="margin-top:14px"><span class="cached-badge">${esc(t('cached'))}</span></div>` : '');
     }
     const cls = result._na ? 'na' : result.error ? 'error' : (result.verdict || 'unknown');
