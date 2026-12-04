@@ -125,6 +125,8 @@ function showEmailResults(parsed) {
     .auth-badge.fail { background: var(--mal-bg); color: var(--mal); border-color: color-mix(in srgb, var(--mal) 30%, transparent); }
     .hop-row { display: flex; align-items: center; gap: 9px; padding: 7px 14px; border-bottom: 1px solid var(--hair2); font-size: 11.5px; }
     .hop-ip { font-family: var(--mono); color: var(--text); flex: 1; }
+    .e-body { padding: 6px 14px 0; }
+    .e-body > .msg { margin: 8px 0 10px; }
     .hop-tag { font-size: 9.5px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; }
   `;
   sh.appendChild(style);
@@ -148,12 +150,14 @@ function showEmailResults(parsed) {
       ${authBadge('DMARC', parsed.auth.dmarc)}
     </div>
     <div id="content">
+      <div class="e-body">
       ${parsed.fromEmail ? `<div class="row"><span class="row-key">${esc(t('emailFrom'))}</span><span class="row-val">${esc(parsed.fromEmail)}</span></div>` : ''}
-      ${parsed.mismatch ? `<div class="msg error" style="margin:10px 14px">${esc(t('emailMismatch', parsed.fromDomain, parsed.returnDomain))}</div>` : ''}
+      ${parsed.mismatch ? `<div class="msg error">${esc(t('emailMismatch', parsed.fromDomain, parsed.returnDomain))}</div>` : ''}
       <div id="e-origin"></div>
       <div id="e-domain"></div>
+      ${parsed.hops.length ? `<div class="section">${esc(t('emailHops'))} (${parsed.hops.length})</div>` : ''}
+      </div>
       ${parsed.hops.length ? `
-        <div class="section">${esc(t('emailHops'))} (${parsed.hops.length})</div>
         <div id="e-hoplist">
           ${parsed.hops.map((h, i) => `
             <div class="hop-row">
