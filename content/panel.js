@@ -266,4 +266,20 @@ chrome.runtime.onMessage.addListener(msg => {
   }
 });
 
+// Esc closes whatever was opened last: graph, then the side panels, then the
+// lookup panel. It never steals Esc from a field the user is typing in on
+// the page, and only acts when one of our surfaces is open.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  const a = document.activeElement;
+  const inOurs = a && [host, gHost, caseHost, pasteHost, triageHost, emailHost].includes(a);
+  if (!inOurs && a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+  if (gHost) { closeGraph(); return; }
+  if (emailHost) { closeEmailResults(); return; }
+  if (pasteHost) { closePasteBox(); return; }
+  if (caseHost) { closeCase(); return; }
+  if (host && host.isConnected) { host.remove(); return; }
+  if (triageHost) { closeTriageList(); return; }
+}, true);
+
 window.__osintLoaded = true;

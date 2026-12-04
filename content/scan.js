@@ -19,16 +19,66 @@ const MAX_ROWS   = 250;    // rows rendered in the triage list
 // Octet-validated so version strings (1.2.3.4) and invalid addresses
 // (999.1.1.1) no longer get highlighted as IOCs.
 const OCTET = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
+
+// Threat reports almost never print a live indicator: 185.220.101[.]45,
+// evil(.)com, hxxps://x[.]y/z, user[at]mail[.]com. Every pattern below
+// accepts those spellings and refang() turns the match back into the real
+// value; the page keeps showing what the author wrote.
+const DOT = '(?:\\.|\\[\\.\\]|\\(\\.\\)|\\{\\.\\}|\\[dot\\]|\\(dot\\))';
+
+// Common and commonly abused TLDs. A whitelist, not "any 2+ letters", so
+// file names (report.pdf, setup.exe) and code (obj.value) stay unmarked.
+// .zip and .mov are left out on purpose: they are far more often file names.
+const TLDS = [
+  'com','net','org','info','biz','io','co','me','tv','cc','ws','pw','su',
+  'gov','edu','mil','int','onion',
+  'uk','de','ru','cn','fr','jp','br','it','ca','au','nl','in','es','ch','at','be','dk','no','se','fi',
+  'pl','cz','ro','hu','gr','pt','ie','il','tr','ua','kz','by','ir','kr','tw','hk','sg','my','id','th',
+  'vn','ph','pk','bd','lk','mx','ar','cl','pe','za','ng','ke','eg','sa','ae','nz','us','eu','to','ly',
+  'tk','ml','ga','cf','gq','cn','top','xyz','site','shop','store','online','live','club','tech','space',
+  'website','icu','cyou','buzz','rest','fun','life','world','today','click','link','work','email',
+  'services','support','cloud','host','page','lol','monster','sbs','bond','cfd','quest','homes','app',
+  'dev','best','vip','win','bid','loan','men','date','download','stream','review','trade','party',
+  'science','racing','cricket','accountant','faith','gdn','mobi','pro','name','asia','digital','network'
+];
+const TLD_RE = `(?:${[...new Set(TLDS)].join('|')})`;
+
 const SCAN_PATTERNS = [
+  // http, hxxp, hXXps, with :// or [://] or [:]//; runs until whitespace or a
+  // quote/bracket that cannot be part of it, then sheds trailing punctuation.
+  { type: 'url',    re: /\b(?:h(?:tt|xx|XX|\*\*)ps?|fxp|meow)(?::\/\/|\[:\/\/\]|\[:\]\/\/)[^\s<>"'`]+/gi },
   // Trailing "." is allowed (sentence end) but ".<digit>" is not (version strings).
-  { type: 'ip',     re: new RegExp(`(?<![\\w.])${OCTET}(?:\\.${OCTET}){3}(?![\\w])(?!\\.\\d)`, 'g') },
+  { type: 'ip',     re: new RegExp(`(?<![\\w.\\]])${OCTET}(?:${DOT}${OCTET}){3}(?![\\w])(?!\\.\\d)`, 'g') },
   { type: 'cve',    re: /\bCVE-\d{4}-\d{4,7}\b/gi },
   { type: 'sha256', re: /(?<![a-fA-F0-9])[a-fA-F0-9]{64}(?![a-fA-F0-9])/g },
   { type: 'sha1',   re: /(?<![a-fA-F0-9])[a-fA-F0-9]{40}(?![a-fA-F0-9])/g },
   { type: 'md5',    re: /(?<![a-fA-F0-9])[a-fA-F0-9]{32}(?![a-fA-F0-9])/g },
-  { type: 'email',  re: /\b[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}\b/g },
-  { type: 'domain', re: /\b(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+(?:com|net|org|io|gov|edu|co|uk|de|ru|cn|fr|jp|br|it|ca|au|nl|in|es|info|biz|onion|xyz|site|shop)\b/gi }
+  { type: 'email',  re: new RegExp(`\\b[a-zA-Z0-9._%+\\-]+(?:@|\\[@\\]|\\(@\\)|\\[at\\]|\\(at\\))(?:[a-zA-Z0-9\\-]+${DOT})+[a-zA-Z]{2,}\\b`, 'g') },
+  { type: 'domain', re: new RegExp(`\\b(?:[a-z0-9](?:[a-z0-9\\-]{0,61}[a-z0-9])?${DOT})+${TLD_RE}\\b(?![\\-.]\\w)`, 'gi') }
 ];
+
+// Same rules as the background's refang(), for text found on the page.
+function refang(s) {
+  return String(s).trim()
+    .replace(/\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\)/gi, '.')
+    .replace(/\[:\/\/\]/g, '://')
+    .replace(/\[:\]/g, ':')
+    .replace(/\[\/\]/g, '/')
+    .replace(/\[at\]|\(at\)|\[@\]|\(@\)/gi, '@')
+    .replace(/^h(?:xx|XX|\*\*)p/i, 'http')
+    .replace(/^fxp/i, 'ftp')
+    .replace(/^meow/i, 'http');
+}
+
+// A URL match swallows sentence punctuation and the closing half of a
+// bracket pair the author put around it; give those back.
+function trimUrl(raw) {
+  let u = raw.replace(/[.,;:!?]+$/, '');
+  for (const [o, c] of [['(', ')'], ['[', ']']]) {
+    while (u.endsWith(c) && u.split(o).length < u.split(c).length) u = u.slice(0, -1);
+  }
+  return u.replace(/[.,;:!?]+$/, '');
+}
 
 // Shared by the page scanner (per text node) and by pasted-text triage
 // (one big string) — collect every pattern's matches, then resolve
@@ -41,7 +91,9 @@ function extractHits(text) {
     let m;
     while ((m = pat.re.exec(text)) !== null) {
       if (!m[0]) { pat.re.lastIndex++; continue; }
-      hits.push({ start: m.index, end: m.index + m[0].length, val: m[0], type: pat.type });
+      const raw = pat.type === 'url' ? trimUrl(m[0]) : m[0];
+      // `raw` is what the page says; `val` is the indicator it stands for.
+      hits.push({ start: m.index, end: m.index + raw.length, raw, val: refang(raw), type: pat.type });
     }
   }
   if (!hits.length) return [];
@@ -94,7 +146,8 @@ function scanPage() {
     acceptNode(node) {
       const tag = node.parentElement?.tagName?.toLowerCase();
       if (!tag) return NodeFilter.FILTER_REJECT;
-      if (['script','style','noscript','textarea','input','code','pre'].includes(tag)) return NodeFilter.FILTER_REJECT;
+      // <code> and <pre> are scanned: reports put their IOC lists exactly there.
+      if (['script','style','noscript','textarea','input','select','svg'].includes(tag)) return NodeFilter.FILTER_REJECT;
       if (node.parentElement?.classList?.contains(SCAN_CLS)) return NodeFilter.FILTER_REJECT;
       if (node.parentElement?.closest?.('#' + SCAN_BAR)) return NodeFilter.FILTER_REJECT;
       return node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
@@ -122,7 +175,7 @@ function scanPage() {
       span.className = SCAN_CLS;
       span.dataset.type = h.type;
       span.dataset.val  = h.val;
-      span.textContent  = h.val;
+      span.textContent  = h.raw;
       frag.appendChild(span);
       found++;
       last = h.end;

@@ -4,7 +4,15 @@ const EN = {
   goBtn:       'Look up',
   histLabel:   'Recent',
   histEmpty:   'Nothing yet. Type an indicator above, or select one on any page and press Ctrl+Shift+O.',
-  scanBtn:     'Triage this page',
+  scanBtn:     'Triage page',
+  newsTitle:   (v) => `New in ${v}`,
+  news: [
+    'Defanged indicators (185.220.101[.]45, hxxps://…) are found when you triage a page.',
+    'Case notes and a TLP sharing level, carried into every export.',
+    'IP location over HTTPS. The plain-HTTP ip-api source is now off by default.',
+    'Optional MalwareBazaar source, and a Test button for each API key.'
+  ],
+  newsOk:      'Got it',
   pasteBtn:    'Paste',
   caseBtn:     'Case',
   settingsBtn: 'Settings',
@@ -21,7 +29,15 @@ const TR = {
   goBtn:       'Sorgula',
   histLabel:   'Son sorgular',
   histEmpty:   'Henüz kayıt yok. Yukarıya bir gösterge yazın veya herhangi bir sayfada seçip Ctrl+Shift+O yapın.',
-  scanBtn:     'Bu sayfayı triyaj et',
+  scanBtn:     'Sayfayı triyaj et',
+  newsTitle:   (v) => `${v} sürümünde yeni`,
+  news: [
+    'Sayfa triyajı artık zararsızlaştırılmış göstergeleri de buluyor (185.220.101[.]45, hxxps://…).',
+    'Vakalara not ve TLP paylaşım seviyesi; tüm dışa aktarımlara taşınıyor.',
+    'IP konumu HTTPS üzerinden. Düz HTTP kullanan ip-api artık varsayılan olarak kapalı.',
+    'İsteğe bağlı MalwareBazaar kaynağı ve her API anahtarı için Test düğmesi.'
+  ],
+  newsOk:      'Tamam',
   pasteBtn:    'Yapıştır',
   caseBtn:     'Vaka',
   settingsBtn: 'Ayarlar',
@@ -132,10 +148,30 @@ async function renderHistory() {
   });
 }
 
+async function renderNews() {
+  let w = null;
+  try { w = (await chrome.storage.local.get('osint_whatsnew')).osint_whatsnew; } catch (_) {}
+  // Opening the popup is seeing the badge's message; the note itself stays
+  // until dismissed.
+  try { chrome.action.setBadgeText({ text: '' }); } catch (_) {}
+  if (!w || w.seen) return;
+  const s = S();
+  $('news-title').textContent = s.newsTitle(w.version);
+  $('news-list').innerHTML = s.news.map(x => `<li>${esc(x)}</li>`).join('');
+  $('news-ok').textContent = s.newsOk;
+  $('news').hidden = false;
+  $('news-ok').onclick = async () => {
+    $('news').hidden = true;
+    try { await chrome.storage.local.set({ osint_whatsnew: { ...w, seen: true } }); } catch (_) {}
+    $('q').focus();
+  };
+}
+
 // ── Init ────────────────────────────────────────────────────────────────────
 (async () => {
   const settings = await loadSettings();
   applyLang(settings.lang === 'tr' ? 'tr' : 'en');
+  await renderNews();
   await renderHistory();
   $('q').focus();
 })();

@@ -819,6 +819,65 @@ const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
     truthy('add-to-case button is absent for a CVE (not an IOC/indicator)', !p.querySelector('#case-btn'));
   }
 
+  // ── Defanged indicators on a page are found and looked up refanged ───────
+  console.log('\n[defanged scanning]');
+  {
+    const env = makeEnv(`<body>
+      <p>C2: 185.220.101[.]45 and 45.9.148(.)108, dropper at hxxps://cdn-update[.]top/a/b.php?x=1.</p>
+      <pre>evil[dot]ru
+billing[at]paypa1[.]com
+(see hxxp[://]login-micros0ft[.]app/)</pre>
+      <p>Attached: report.pdf, setup.exe, readme.md, invoice.zip. Version 2.4.1 shipped.</p>
+    </body>`);
+    env.fire({ action: 'toggleScan' });
+    await wait(80);
+    const marks = [...env.doc.querySelectorAll('.__osint_ioc__')];
+    const by = v => marks.find(m => m.dataset.val === v);
+    truthy('[.] IP found and refanged', by('185.220.101.45')?.textContent === '185.220.101[.]45');
+    truthy('(.) IP found', !!by('45.9.148.108'));
+    const url = by('https://cdn-update.top/a/b.php?x=1');
+    truthy('hxxps URL found, trailing full stop left out', !!url && url.dataset.type === 'url');
+    truthy('indicators inside <pre> are scanned', !!by('evil.ru'));
+    truthy('[at] email found', by('billing@paypa1.com')?.dataset.type === 'email');
+    truthy('[://] URL found, closing paren left out', !!by('http://login-micros0ft.app/'));
+    truthy('file names are not domains',
+      !marks.some(m => /report\.pdf|setup\.exe|readme\.md|invoice\.zip/.test(m.dataset.val)));
+    const tri = env.sent.find(m => m.action === 'triage');
+    truthy('triage receives real values, not defanged text',
+      tri.iocs.some(i => i.value === '185.220.101.45') && !tri.iocs.some(i => /\[/.test(i.value)));
+  }
+
+  // ── Open elsewhere, defanged report, Esc ─────────────────────────────────
+  console.log('\n[open in / report / esc]');
+  {
+    const env = makeEnv('<body><input id="pagefield"><p>x</p></body>', {
+      replies: { feeds: { verdict: 'malicious', hits: [{ src: 'ThreatFox', malware: 'AsyncRAT' }] } }
+    });
+    env.fire({ action: 'showPanel', query: 'evil-cdn.xyz', type: 'domain' });
+    await wait(60);
+    const p = env.panel();
+    const links = [...p.querySelectorAll('#pane-summary a.ext-inline')];
+    truthy('summary links out to VirusTotal for a domain',
+      links.some(a => a.href === 'https://www.virustotal.com/gui/domain/evil-cdn.xyz'));
+    truthy('outbound links open without opener', links.every(a => /noopener/.test(a.rel)));
+
+    let copied = null;
+    env.window.navigator.clipboard = { writeText: async (x) => { copied = x; } };
+    p.querySelector('#report-btn').click();
+    await wait(30);
+    truthy('report writes the indicator defanged', copied && copied.includes('evil-cdn[.]xyz') && !/evil-cdn\.xyz/.test(copied));
+
+    // Esc in a page field belongs to the page.
+    const field = env.doc.getElementById('pagefield');
+    field.focus();
+    field.dispatchEvent(new env.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const panelHost = p.host;
+    truthy('Esc while typing on the page leaves the panel open', panelHost.isConnected);
+    field.blur();
+    env.doc.dispatchEvent(new env.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    truthy('Esc closes the panel', !panelHost.isConnected);
+  }
+
   // ── Source errors read as sentences and can be retried ───────────────────
   console.log('\n[source errors]');
   {

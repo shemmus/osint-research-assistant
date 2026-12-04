@@ -21,14 +21,21 @@ prefixes → peer networks; domain → resolving addresses → name servers →
 subdomains from certificate transparency. Nodes already in a threat feed are
 red, so a bad neighbourhood is visible rather than inferred.
 
-**Defanged input.** `185.220.101[.]45`, `hxxps://evil[.]com` and
-`user[at]mail[.]com` are understood. Threat intelligence is never shared in
+**Defanged input.** `185.220.101[.]45`, `evil[dot]com`, `hxxps[://]evil[.]com`
+and `user[at]mail[.]com` are understood, in a selection, in pasted text and when
+triaging a page (including `<pre>` and `<code>` blocks). The page keeps showing
+what the author wrote; lookups use the real value. Reports copied from the
+panel come out defanged again, ready for a ticket or chat. Threat intelligence is never shared in
 clickable form, so a tool that only accepts live indicators is unusable on the
 documents analysts actually read.
 
-**Case file.** Collect findings across pages and export as **STIX 2.1**,
-**MISP event**, CSV or Markdown — formats a pipeline can ingest, not just a
-human.
+**Case file.** Collect findings across pages, add a note to each, set a TLP
+sharing level, and export as **STIX 2.1**, **MISP event**, CSV or Markdown:
+formats a pipeline can ingest, not just a human.
+
+**Open elsewhere.** The summary links each indicator straight to VirusTotal,
+AbuseIPDB, Shodan, Censys, urlscan.io, Hybrid Analysis, NVD and the like.
+Nothing is sent until you click. `Esc` closes whatever the extension opened last.
 
 ---
 
@@ -115,8 +122,8 @@ names them.
 ```bash
 cd test
 npm install
-node unit.js       # 44 tests: refang, IOC typing, scan patterns
-node harness.js    # 159 tests: panel, triage, graph, case, exports (jsdom)
+node unit.js       # 47 tests: refang, IOC typing, scan patterns
+node harness.js    # 172 tests: panel, triage, graph, case, exports (jsdom)
 node sources.js    # probe every keyless source
 ```
 

@@ -466,6 +466,7 @@ function renderSummary(_d, type) {
         <span class="finding-name${l.cls === 'pending' ? ' loading' : ''}">${esc(l.s.label)}</span>
         <span class="finding-txt">${esc(l.txt)}</span>
       </div>`).join('')}
+    ${openIn(type)}
     <div class="pivot-hint">${esc(t('pivotHint'))}</div>
   `;
 }
@@ -502,6 +503,58 @@ function renderBazaar(d) {
     ${d.clamav?.length ? section('ClamAV') + tagList(d.clamav, 'lines mono') : ''}
     ${d.link ? extLink(d.link, 'MalwareBazaar') : ''}
   `;
+}
+
+// ── Open elsewhere ────────────────────────────────────────────────────────
+// The services an analyst checks by hand next. Plain links: nothing is sent
+// anywhere until the user clicks one.
+const OPEN_IN = {
+  ip: v => [
+    ['VirusTotal', `https://www.virustotal.com/gui/ip-address/${v}`],
+    ['AbuseIPDB',  `https://www.abuseipdb.com/check/${v}`],
+    ['Shodan',     `https://www.shodan.io/host/${v}`],
+    ['Censys',     `https://search.censys.io/hosts/${v}`],
+    ['GreyNoise',  `https://viz.greynoise.io/ip/${v}`],
+    ['OTX',        `https://otx.alienvault.com/indicator/ip/${v}`]
+  ],
+  domain: v => [
+    ['VirusTotal', `https://www.virustotal.com/gui/domain/${v}`],
+    ['urlscan.io', `https://urlscan.io/domain/${v}`],
+    ['OTX',        `https://otx.alienvault.com/indicator/domain/${v}`],
+    ['crt.sh',     `https://crt.sh/?q=${v}`],
+    ['SecurityTrails', `https://securitytrails.com/domain/${v}/dns`]
+  ],
+  url: v => [
+    ['VirusTotal', `https://www.virustotal.com/gui/search/${encodeURIComponent(encodeURIComponent(v))}`],
+    ['urlscan.io', `https://urlscan.io/search/#${encodeURIComponent(`page.url:"${v}"`)}`]
+  ],
+  hash: (v, type) => [
+    ['VirusTotal',    `https://www.virustotal.com/gui/file/${v}`],
+    ['MalwareBazaar', `https://bazaar.abuse.ch/browse.php?search=${type}%3A${v}`],
+    ['Hybrid Analysis', `https://www.hybrid-analysis.com/search?query=${v}`],
+    ['Triage',        `https://tria.ge/s?q=${v}`],
+    ['OTX',           `https://otx.alienvault.com/indicator/file/${v}`]
+  ],
+  cve: v => [
+    ['NVD',      `https://nvd.nist.gov/vuln/detail/${v}`],
+    ['CVE.org',  `https://www.cve.org/CVERecord?id=${v}`],
+    ['CISA KEV', `https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext=${v}`]
+  ],
+  email: v => [
+    ['Have I Been Pwned', 'https://haveibeenpwned.com/'],
+    ['Google', `https://www.google.com/search?q=${encodeURIComponent(`"${v}"`)}`]
+  ]
+};
+
+function openIn(type) {
+  const v = state.query;
+  const kind = ['md5', 'sha1', 'sha256'].includes(type) ? 'hash' : type === 'ipv6' ? 'ip' : type;
+  const fn = OPEN_IN[kind];
+  if (!fn || !v) return '';
+  const val = kind === 'url' ? v : encodeURIComponent(v);
+  return section(t('openElsewhere')) +
+    `<div class="tags">${fn(val, type).map(([n, href]) =>
+      `<a class="ext-inline" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join('')}</div>`;
 }
 
 function renderMHR(d) {
@@ -781,12 +834,21 @@ function summarize(id, r) {
   return (bits.filter(Boolean).join(' · ') || '—').replace(/\|/g, '\\|');
 }
 
+// Reports are pasted into tickets, chat and email, where a live indicator
+// turns into a clickable link. Write them defanged, the way analysts share.
+function defang(v, type) {
+  const s = String(v || '');
+  if (type === 'url') return s.replace(/^http/i, 'hxxp').replace(/\./g, '[.]');
+  if (type === 'ip' || type === 'domain') return s.replace(/\./g, '[.]');
+  if (type === 'email') return s.replace('@', '[@]').replace(/\./g, '[.]');
+  return s;
+}
+
 function buildReport() {
   const a = aggregate();
   const out = [];
-  out.push(`## ${state.query}${a ? ` — ${t('verdict')[a.verdict] || a.verdict}` : ''}`);
+  out.push(`## ${defang(state.query, state.type)}${a ? ` · ${t('verdict')[a.verdict] || a.verdict}` : ''}`);
   out.push('');
-  if (state.defanged) { out.push(`_${t('defangedFrom', state.original)}_`); out.push(''); }
   if (a) { out.push(a.flagged ? `**${t('overallDetail', a.flagged, a.total)}**` : `**${t('overallClean')}**`); out.push(''); }
   out.push('| Service | Result |');
   out.push('|---------|--------|');

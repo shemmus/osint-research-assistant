@@ -322,6 +322,9 @@ const CSS = `
     color: var(--accent); text-decoration: none; font-size: 12px;
   }
   .ext-link:hover { text-decoration: underline; }
+  .ext-inline { color: var(--accent); text-decoration: none; font-size: 12px; }
+  .ext-inline:hover { text-decoration: underline; }
+  .ext-inline:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
   .ext-link:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 
   /* ── States ──────────────────────────────────────────────────────────── */

@@ -19,7 +19,10 @@ chrome.runtime.onInstalled.addListener(details => {
   if (details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('options.html?welcome=1') });
   }
-  if (details.reason === 'update') migrateSettings();
+  if (details.reason === 'update') {
+    migrateSettings();
+    announceUpdate(details.previousVersion);
+  }
 });
 
 // 2.6: ip-api only speaks plain HTTP, so the address being investigated
@@ -34,6 +37,18 @@ async function migrateSettings() {
     st.disabled = { ...(st.disabled || {}), ipapi: true };
     st.migrated26 = true;
     await chrome.storage.sync.set({ osint_settings: st });
+  } catch (_) {}
+}
+
+// After an update, mark the icon once; the popup says what changed. Opening a
+// tab on every update would be louder than the change deserves.
+async function announceUpdate(prev) {
+  const now = chrome.runtime.getManifest().version;
+  if (!prev || prev.split('.').slice(0, 2).join('.') === now.split('.').slice(0, 2).join('.')) return;
+  try {
+    await chrome.storage.local.set({ osint_whatsnew: { version: now, seen: false } });
+    await chrome.action.setBadgeBackgroundColor({ color: '#2c6896' });
+    await chrome.action.setBadgeText({ text: 'new' });
   } catch (_) {}
 }
 
@@ -266,13 +281,15 @@ function matchIndex(idx, value, type) {
 function refang(s) {
   return String(s).trim()
     .replace(/^[<(\[]+|[>)\]]+$/g, '')
-    .replace(/\[\.\]|\(\.\)|\{\.\}/g, '.')
+    .replace(/\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\)/gi, '.')
+    .replace(/\[:\/\/\]/g, '://')
     .replace(/\[:\]|\(:\)/g, ':')
     .replace(/\[\/\]/g, '/')
     .replace(/\[at\]|\(at\)|\[@\]|\(@\)/gi, '@')
     .replace(/\s+dot\s+/gi, '.')
     .replace(/\s+at\s+/gi, '@')
-    .replace(/^hxxp/i, 'http')
+    .replace(/^h(?:xx|\*\*)p/i, 'http')
+    .replace(/^fxp/i, 'ftp')
     .replace(/^meow/i, 'http')
     .trim();
 }

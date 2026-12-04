@@ -248,7 +248,7 @@ function buildCaseMarkdown(c) {
   out.push('| Verdict | Indicator | Type | Malware | Sources | Note |');
   out.push('|---------|-----------|------|---------|---------|------|');
   c.items.forEach(i => out.push(
-    `| ${i.verdict} | \`${i.value}\` | ${i.type} | ${cell(i.malware)} | ${cell((i.sources || []).join(', '))} | ${cell(i.note)} |`
+    `| ${i.verdict} | \`${defang(i.value, i.type)}\` | ${i.type} | ${cell(i.malware)} | ${cell((i.sources || []).join(', '))} | ${cell(i.note)} |`
   ));
   out.push('');
   out.push(`_OSINT Research Assistant · ${new Date().toISOString().split('T')[0]}_`);
