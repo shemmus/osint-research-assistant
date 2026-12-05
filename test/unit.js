@@ -20,8 +20,8 @@ const sandbox = {
   setTimeout, clearTimeout, AbortController, console
 };
 vm.createContext(sandbox);
-vm.runInContext(src + '\n;globalThis.__T = { refang, detectIOCType, analyze, otx, expandNode, setIdx: (i) => { memoIndex = i; } };', sandbox);
-const { refang, detectIOCType, analyze, otx, expandNode, setIdx } = sandbox.__T;
+vm.runInContext(src + '\n;globalThis.__T = { refang, detectIOCType, analyze, otx, expandNode, getIndex, buildIndex, setIdx: (i) => { memoIndex = i; } };', sandbox);
+const { refang, detectIOCType, analyze, otx, expandNode, getIndex, buildIndex, setIdx } = sandbox.__T;
 
 let pass = 0, fail = 0;
 function eq(label, got, want) {
@@ -138,6 +138,45 @@ eq('comma list',       m('1.1.1.1, 8.8.4.4').join(),              '1.1.1.1,8.8.4
   eq('root in OpenPhish is flagged', e.flagged, true);
   e = await expandNode('clean.example.net', 'domain');
   eq('root not in a feed is not flagged', e.flagged, false);
+
+  console.log('\n=== speed: no waiting on feeds or slow sources ===');
+  const hang = () => new Promise(() => {});
+  const realLocal = sandbox.chrome.storage.local.get;
+
+  // An index saved by the previous version answers at once; the rebuild runs behind it.
+  setIdx(null);
+  const v1 = { v: 1, at: Date.now() - 1000, tf: { 'old.example.net': 'x|||' }, uh: {}, fd: {}, op: {}, counts: {} };
+  sandbox.chrome.storage.local.get = async (k) => (k === 'osint_feedindex' ? { osint_feedindex: v1 } : {});
+  sandbox.fetch = hang;
+  let t0 = Date.now();
+  const got = await getIndex();
+  eq('older saved index is used, not waited past', got.tf['old.example.net'] !== undefined && Date.now() - t0 < 200, true);
+
+  // The four feeds download side by side.
+  sandbox.chrome.storage.local.get = async (k) => (k === 'osint_keys' ? { osint_keys: { bazaar: 'k' } } : {});
+  sandbox.chrome.permissions = { contains: async () => true };
+  const urls = new Set();
+  sandbox.fetch = (url) => { urls.add(String(url)); return new Promise(r => setTimeout(() => r({ ok: true, status: 200, json: async () => ({}), text: async () => '' }), 150)); };
+  t0 = Date.now();
+  await buildIndex();
+  const took = Date.now() - t0;
+  eq('all four feeds requested', urls.size, 4);
+  eq('feeds fetched in parallel (~150 ms, not ~600)', took < 400, true);
+  sandbox.chrome.storage.local.get = realLocal;
+  delete sandbox.chrome.permissions;
+
+  // Expanding uses what the lookup panel already cached, and a stuck crt.sh
+  // does not hold the graph up for its 30 s timeout.
+  setIdx({ v: 2, at: Date.now(), tf: {}, uh: {}, fd: {}, op: {}, counts: {}, needKey: [] });
+  const realSession = sandbox.chrome.storage.session.get;
+  sandbox.chrome.storage.session.get = async (k) => (k === 'dns:domain:fast.example.net'
+    ? { [k]: { val: { records: { A: ['192.0.2.10'] } }, exp: Date.now() + 60000 } } : {});
+  sandbox.fetch = hang;
+  t0 = Date.now();
+  e = await expandNode('fast.example.net', 'domain');
+  eq('cached DNS answer becomes a branch', e.neighbours.some(n => n.value === '192.0.2.10'), true);
+  eq('a source that never answers is cut off within ~7 s', Date.now() - t0 < 8000, true);
+  sandbox.chrome.storage.session.get = realSession;
 
   console.log(`\n${pass} passed, ${fail} failed\n`);
   process.exit(fail ? 1 : 0);

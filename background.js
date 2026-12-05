@@ -169,78 +169,87 @@ async function buildIndex() {
   if (abuseKey && !(await hasAbuseAccess())) { abuseKey = null; idx.needPerm = true; }
   if (!abuseKey) idx.needKey.push('threatfox', 'urlhaus');
 
-  // ThreatFox — the only free source that names the malware family.
-  if (abuseKey) try {
-    const r = await fetchT(FEEDS.threatfox, {
-      method: 'POST',
-      headers: { 'Auth-Key': abuseKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: 'get_iocs', days: 3 })
-    }, 'feed');
-    if (r.status === 401 || r.status === 403) idx.needKey.push('threatfox');
-    else if (r.ok) {
-      const d = await r.json();
-      let n = 0;
-      for (const e of (Array.isArray(d?.data) ? d.data : [])) {
-        if (!e?.ioc) continue;
-        let val = String(e.ioc).toLowerCase();
-        if (e.ioc_type === 'ip:port') val = val.split(':')[0];
-        else if (e.ioc_type === 'url') { const h = hostOf(val); if (!h) continue; val = h; }
-        idx.tf[val] = [
-          e.malware_printable || '',
-          e.threat_type || '',
-          e.confidence_level ?? '',
-          (e.first_seen || '').split(' ')[0]
-        ].join('|');
-        n++;
+  // The four downloads are independent; in sequence they took the sum of
+  // their times, which a first lookup after install had to sit through.
+  await Promise.all([
+    (async () => {
+    // ThreatFox — the only free source that names the malware family.
+    if (abuseKey) try {
+      const r = await fetchT(FEEDS.threatfox, {
+        method: 'POST',
+        headers: { 'Auth-Key': abuseKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: 'get_iocs', days: 3 })
+      }, 'feed');
+      if (r.status === 401 || r.status === 403) idx.needKey.push('threatfox');
+      else if (r.ok) {
+        const d = await r.json();
+        let n = 0;
+        for (const e of (Array.isArray(d?.data) ? d.data : [])) {
+          if (!e?.ioc) continue;
+          let val = String(e.ioc).toLowerCase();
+          if (e.ioc_type === 'ip:port') val = val.split(':')[0];
+          else if (e.ioc_type === 'url') { const h = hostOf(val); if (!h) continue; val = h; }
+          idx.tf[val] = [
+            e.malware_printable || '',
+            e.threat_type || '',
+            e.confidence_level ?? '',
+            (e.first_seen || '').split(' ')[0]
+          ].join('|');
+          n++;
+        }
+        idx.counts.threatfox = n;
       }
-      idx.counts.threatfox = n;
-    }
-  } catch (_) {}
-
-  // URLhaus hosts currently serving malware.
-  if (abuseKey) try {
-    const r = await fetchT(FEEDS.urlhaus, { headers: { 'Auth-Key': abuseKey } }, 'feed');
-    if (r.status === 401 || r.status === 403) idx.needKey.push('urlhaus');
-    else if (r.ok) {
-      const d = await r.json();
-      let n = 0;
-      for (const e of (Array.isArray(d?.urls) ? d.urls : [])) {
-        if (e.url_status && e.url_status !== 'online') continue;
-        const host = String(e.host || hostOf(e.url) || '').toLowerCase();
-        if (host && host !== 'localhost' && !idx.uh[host]) { idx.uh[host] = 1; n++; }
+    } catch (_) {}
+    })(),
+    (async () => {
+    // URLhaus hosts currently serving malware.
+    if (abuseKey) try {
+      const r = await fetchT(FEEDS.urlhaus, { headers: { 'Auth-Key': abuseKey } }, 'feed');
+      if (r.status === 401 || r.status === 403) idx.needKey.push('urlhaus');
+      else if (r.ok) {
+        const d = await r.json();
+        let n = 0;
+        for (const e of (Array.isArray(d?.urls) ? d.urls : [])) {
+          if (e.url_status && e.url_status !== 'online') continue;
+          const host = String(e.host || hostOf(e.url) || '').toLowerCase();
+          if (host && host !== 'localhost' && !idx.uh[host]) { idx.uh[host] = 1; n++; }
+        }
+        idx.counts.urlhaus = n;
       }
-      idx.counts.urlhaus = n;
-    }
-  } catch (_) {}
-
-  // Feodo Tracker — botnet command-and-control servers.
-  try {
-    const r = await fetchT(FEEDS.feodo, {}, 'feed');
-    if (r.ok) {
-      const d = await r.json();
-      let n = 0;
-      for (const e of (Array.isArray(d) ? d : [])) {
-        if (!e.ip_address) continue;
-        idx.fd[e.ip_address] = [e.malware || '', e.status || '', e.first_seen || ''].join('|');
-        n++;
+    } catch (_) {}
+    })(),
+    (async () => {
+    // Feodo Tracker — botnet command-and-control servers.
+    try {
+      const r = await fetchT(FEEDS.feodo, {}, 'feed');
+      if (r.ok) {
+        const d = await r.json();
+        let n = 0;
+        for (const e of (Array.isArray(d) ? d : [])) {
+          if (!e.ip_address) continue;
+          idx.fd[e.ip_address] = [e.malware || '', e.status || '', e.first_seen || ''].join('|');
+          n++;
+        }
+        idx.counts.feodo = n;
       }
-      idx.counts.feodo = n;
-    }
-  } catch (_) {}
-
-  // OpenPhish community feed.
-  try {
-    const r = await fetchT(FEEDS.openphish, {}, 'feed');
-    if (r.ok) {
-      const txt = await r.text();
-      let n = 0;
-      for (const line of txt.split('\n')) {
-        const h = hostOf(line.trim());
-        if (h) { idx.op[h] = 1; n++; }
+    } catch (_) {}
+    })(),
+    (async () => {
+    // OpenPhish community feed.
+    try {
+      const r = await fetchT(FEEDS.openphish, {}, 'feed');
+      if (r.ok) {
+        const txt = await r.text();
+        let n = 0;
+        for (const line of txt.split('\n')) {
+          const h = hostOf(line.trim());
+          if (h) { idx.op[h] = 1; n++; }
+        }
+        idx.counts.openphish = n;
       }
-      idx.counts.openphish = n;
-    }
-  } catch (_) {}
+    } catch (_) {}
+    })()
+  ]);
 
   idx.total = Object.keys(idx.tf).length + Object.keys(idx.uh).length +
               Object.keys(idx.fd).length + Object.keys(idx.op).length;
@@ -263,9 +272,12 @@ async function getIndex({ force = false } = {}) {
     try {
       const o = await chrome.storage.local.get(FEED_KEY);
       const idx = o[FEED_KEY];
-      if (idx && idx.v === 2) {
+      // A v1 index (before 2.6) has the same tables, only fewer fields, so it
+      // answers lookups fine while a fresh one downloads. Making every first
+      // lookup after the update wait for four feeds was a regression.
+      if (idx && idx.v >= 1 && idx.tf) {
         memoIndex = idx;
-        if (Date.now() - idx.at >= FEED_TTL) refreshInBackground();   // stale but usable
+        if (idx.v !== 2 || Date.now() - idx.at >= FEED_TTL) refreshInBackground();
         return idx;
       }
     } catch (_) {}
@@ -473,6 +485,26 @@ chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
 // Returns the neighbours of one node. The graph itself is walked on the
 // content side, one node at a time, so a wide fan-out never blocks the UI and
 // the user decides how deep to go.
+// One source answer for the graph: from the lookup cache when the panel has
+// already fetched it (the usual case for the first node), otherwise live,
+// but never waiting past \`ms\`. crt.sh in particular can take 30 s; a request
+// that misses the cut keeps running and lands in the cache for next time.
+function soon(service, query, type, ms = 7000) {
+  const live = cachedDispatch({ service, query, type })
+    .then(r => (r && !r.error && !r._na) ? r : null)
+    .catch(() => null);
+  return Promise.race([live, new Promise(res => setTimeout(() => res(null), ms))]);
+}
+
+// Only the first of ripe()'s three requests: the graph needs the announcing
+// AS and the prefix, not the size of the whole network.
+async function ripeOverview(ip) {
+  const r = await fetchT(`https://stat.ripe.net/data/prefix-overview/data.json?resource=${encodeURIComponent(ip)}`, {}, 'graph');
+  if (!r.ok) return null;
+  const d = (await r.json()).data || {};
+  return { prefix: d.resource || null, asns: (d.asns || []).map(a => ({ asn: a.asn, holder: a.holder })) };
+}
+
 async function expandNode(value, type) {
   const idx  = await getIndex();
   const out  = [];
@@ -491,9 +523,9 @@ async function expandNode(value, type) {
 
   if (type === 'ip' || type === 'ipv6') {
     const [rp, ia, db] = await Promise.all([
-      ripe(value, type).catch(() => null),
-      ipinfo(value, type).catch(() => null),
-      internetdb(value, type).catch(() => null)
+      (cacheGet(`ripe:${type}:${value}`).then(c => c || ripeOverview(value))).catch(() => null),
+      soon('geo', value, type),
+      soon('internetdb', value, type)
     ]);
     if (rp?.asns?.length) {
       const a = rp.asns[0];
@@ -506,9 +538,9 @@ async function expandNode(value, type) {
     let host = value;
     if (type === 'url') { try { host = new URL(value).hostname; } catch (_) {} }
     const [dn, ct, wh] = await Promise.all([
-      dns(host, 'domain').catch(() => null),
-      crtsh(host, 'domain').catch(() => null),
-      rdap(host, 'domain').catch(() => null)
+      soon('dns', host, 'domain'),
+      soon('crtsh', host, 'domain', 3000),
+      soon('rdap', host, 'domain')
     ]);
     (dn?.records?.A    || []).slice(0, 6).forEach(v => add(v, 'ip', 'resolves to'));
     (dn?.records?.AAAA || []).slice(0, 4).forEach(v => add(v, 'ipv6', 'resolves to'));
