@@ -7,11 +7,10 @@ const EN = {
   scanBtn:     'Triage page',
   newsTitle:   (v) => `New in ${v}`,
   news: [
-    'The pivot graph expands quickly again and reuses what the lookup already found.',
-    'ThreatFox and URLhaus now need a free abuse.ch key; add it in Settings to keep them.',
-    'OTX no longer calls popular sites malicious because of huge bulk pulses.',
     'Defanged indicators (185.220.101[.]45, hxxps://…) are found when you triage a page.',
-    'Case notes and a TLP sharing level, carried into every export.'
+    'Case notes and a TLP sharing level, carried into every export.',
+    'IP location over HTTPS. The plain-HTTP ip-api source is now off by default.',
+    'Optional MalwareBazaar source, and a Test button for each API key.'
   ],
   newsOk:      'Got it',
   pasteBtn:    'Paste',
@@ -33,11 +32,10 @@ const TR = {
   scanBtn:     'Sayfayı triyaj et',
   newsTitle:   (v) => `${v} sürümünde yeni`,
   news: [
-    'İlişki grafiği yine hızlı açılıyor ve sorgunun bulduklarını yeniden kullanıyor.',
-    'ThreatFox ve URLhaus artık ücretsiz bir abuse.ch anahtarı istiyor; Ayarlar\'dan ekleyin.',
-    'OTX, dev toplu pulse\'lar yüzünden popüler siteleri artık zararlı saymıyor.',
     'Sayfa triyajı artık zararsızlaştırılmış göstergeleri de buluyor (185.220.101[.]45, hxxps://…).',
-    'Vakalara not ve TLP paylaşım seviyesi; tüm dışa aktarımlara taşınıyor.'
+    'Vakalara not ve TLP paylaşım seviyesi; tüm dışa aktarımlara taşınıyor.',
+    'IP konumu HTTPS üzerinden. Düz HTTP kullanan ip-api artık varsayılan olarak kapalı.',
+    'İsteğe bağlı MalwareBazaar kaynağı ve her API anahtarı için Test düğmesi.'
   ],
   newsOk:      'Tamam',
   pasteBtn:    'Yapıştır',
